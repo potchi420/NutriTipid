@@ -174,7 +174,74 @@
     return "Contains " + conflicts.join(", ") + ", on your allergy list.";
   }
 
+  /* daily reference values from FNRI PDRI 2015, revised Sept 2018, summary
+     tables. only 16 and over is covered, anyone younger reads the 16-18
+     row, a missing age reads as an adult. the energy target stays the
+     Mifflin-St Jeor kcalParts target, not the PDRI REI
+   */
+  function pdri(src) {
+    var p = src || readProfile() || {};
+    var age = Number(p.age);
+    var adult = !(age > 0) || age >= 19;
+    var sex = p.sex === "M" || p.sex === "F" ? p.sex : null;
+    function pick(m, f) {
+      return sex === "M" ? m : sex === "F" ? f : Math.max(m, f);
+    }
+    var iron;
+    if (!adult) iron = pick(14, 28);
+    else if (age >= 50) iron = pick(12, 10);
+    else iron = pick(12, 28);
+    var cons = Array.isArray(p.conditions) ? p.conditions : [];
+    var htn = cons.some(function (c) { return String(c).toLowerCase() === "hypertension"; });
+    return {
+      kcal: kcalParts(p).target,
+      protein: adult ? pick(71, 62) : pick(72, 61),
+      vitA: adult ? pick(700, 600) : pick(800, 600),
+      vitC: pick(70, 60),
+      iron: iron,
+      amdr: adult
+        ? { protein: [10, 15], fat: [15, 30], carb: [55, 75] }
+        : { protein: [6, 15], fat: [15, 30], carb: [55, 79] },
+      sodiumLimit: htn ? 1500 : 2000,
+      hypertension: htn
+    };
+  }
+
+  /* the solver's FNRI proxy for one day, 0-100. energy scores 100 within
+     90-110% of the kcal target, outside it 100 minus 2 points per 1% off
+     target (floor 0), then
+     protein, iron, vitamin A and vitamin C each score intake over
+     reference capped at 100. the five are averaged and sodium above the
+     limit takes off 1 point per 10 mg, at most 30. day: kcal, protein,
+     iron, vitA, vitC, sodium
+   */
+  function fnriParts(day, refs) {
+    var r = refs || pdri();
+    var d = day || {};
+    function pct(v, ref) {
+      return Math.min(100, 100 * (Number(v) || 0) / ref);
+    }
+    var ratio = (Number(d.kcal) || 0) / r.kcal;
+    var kcalPts = ratio >= 0.9 && ratio <= 1.1 ? 100 : Math.max(0, 100 - Math.abs(ratio - 1) * 200);
+    return { energy: kcalPts, protein: pct(d.protein, r.protein), iron: pct(d.iron, r.iron), vitA: pct(d.vitA, r.vitA), vitC: pct(d.vitC, r.vitC) };
+  }
+
+  function fnriScore(day, refs) {
+    var r = refs || pdri();
+    var d = day || {};
+    var f = fnriParts(d, r);
+    var parts = [f.energy, f.protein, f.iron, f.vitA, f.vitC];
+    var score = parts.reduce(function (s, v) { return s + v; }, 0) / parts.length;
+    var sod = Number(d.sodium) || 0;
+    var lim = r.sodiumLimit;
+    if (sod > lim) score = Math.max(0, score - Math.min(30, (sod - lim) / 10));
+    return Math.round(score * 10) / 10;
+  }
+
   window.NutriTipid = {
+    pdri: pdri,
+    fnriScore: fnriScore,
+    fnriParts: fnriParts,
     kcalTarget: kcalTarget,
     kcalParts: kcalParts,
     allergies: allergies,

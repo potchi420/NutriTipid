@@ -19,36 +19,87 @@
   var ESTIMATE = "Values are working estimates pending PhilFCT verification.";
   var RULE = "The planner picks dishes that fit your daily budget and give the most protein per peso, after removing dishes with your allergens.";
 
-  /* admin renames keep the original name as key, aliases hang off it */
+  /* Tagalog and short names per catalogue dish. the old prototype names
+     come from NutriTipidFoodAliases, and every dish also matches its own
+     name */
   var ALIASES = {
+    "Plain rice": ["plain rice", "steamed rice", "white rice", "kanin"],
     "Lugaw": ["lugaw", "rice porridge"],
-    "Arroz caldo w/ egg": ["arroz caldo", "arrozcaldo", "arroz caldo with egg"],
-    "Fried egg and rice": ["fried egg and rice", "fried egg", "egg and rice", "egg rice"],
-    "Chicken Tinola": ["tinola", "chicken tinola", "tinolang manok"],
-    "Chicken Adobo": ["adobo", "chicken adobo", "adobong manok"],
-    "Pork Menudo": ["menudo", "pork menudo"],
-    "Pork Sinigang": ["pork sinigang", "sinigang na baboy", "sinigang baboy", "sinigang na pork"],
-    "Ginisang Monggo": ["monggo", "mongo", "munggo", "ginisang monggo", "mung bean"],
-    "Adobong Kangkong": ["adobong kangkong", "kangkong", "kangkong adobo"],
-    "Beef Caldereta": ["caldereta", "kaldereta", "beef caldereta", "kalderetang baka"],
-    "Chop Suey": ["chop suey", "chopsuey", "chopseuy"],
-    "Sinigang na Hipon": ["sinigang na hipon", "sinigang hipon", "shrimp sinigang", "hipon"],
-    "Sinigang na Bangus": ["sinigang na bangus", "sinigang bangus", "bangus", "milkfish sinigang"]
+    "Lugaw with egg": ["lugaw with egg", "lugaw egg", "lugaw w egg"],
+    "Arroz caldo": ["arroz caldo", "arrozcaldo", "arroz caldo with egg"],
+    "Pancit guisado": ["pancit guisado", "pancit", "pansit", "pancit canton"],
+    "Boiled egg": ["boiled egg", "nilagang itlog", "hard boiled egg"],
+    "Fried egg": ["fried egg", "fried egg and rice", "egg and rice", "egg rice", "pritong itlog"],
+    "Scrambled egg": ["scrambled egg", "scrambled eggs"],
+    "Adobong kangkong": ["adobong kangkong", "kangkong", "kangkong adobo"],
+    "Ginisang monggo": ["monggo", "mongo", "munggo", "ginisang monggo", "mung bean"],
+    "Chopsuey": ["chop suey", "chopsuey", "chopseuy"],
+    "Ginisang langka": ["ginisang langka", "langka"],
+    "Pinakbet": ["pinakbet", "pakbet"],
+    "Laing": ["laing"],
+    "Tortang talong": ["tortang talong", "eggplant omelet"],
+    "Ensaladang pipino": ["ensaladang pipino", "cucumber salad"],
+    "Ginataang kalabasa": ["ginataang kalabasa", "kalabasa"],
+    "Ginataang gulay": ["ginataang gulay"],
+    "Adobong sitaw": ["adobong sitaw", "sitaw"],
+    "Ginisang cabbage": ["ginisang cabbage", "ginisang repolyo", "repolyo"],
+    "Pork tinola": ["pork tinola", "tinolang baboy"],
+    "Chicken tinola": ["tinola", "chicken tinola", "tinolang manok"],
+    "Pork sinigang": ["pork sinigang", "sinigang na baboy", "sinigang baboy", "sinigang na pork"],
+    "Chicken adobo": ["adobo", "chicken adobo", "adobong manok"],
+    "Pork menudo": ["menudo", "pork menudo"],
+    "Pork igado": ["igado", "pork igado"],
+    "Pork giniling": ["giniling", "pork giniling"],
+    "Pork steak": ["pork steak"],
+    "Pork barbecue": ["pork barbecue", "barbecue", "bbq", "pork bbq"],
+    "Lechon paksiw": ["lechon paksiw", "paksiw na lechon"],
+    "Beef pares": ["beef pares", "pares"],
+    "Fried chicken": ["fried chicken", "pritong manok"],
+    "Chicken curry": ["chicken curry", "curry"],
+    "Bicol express": ["bicol express"],
+    "Corned beef guisado": ["corned beef guisado", "corned beef"],
+    "Longganisa": ["longganisa", "longanisa"],
+    "Tocino": ["tocino"],
+    "Adobong atay": ["adobong atay", "liver adobo"],
+    "Tortang giniling": ["tortang giniling"],
+    "Beef tapa": ["beef tapa", "tapa"],
+    "Fried pork chop": ["fried pork chop", "pork chop"],
+    "Pork hamonado": ["pork hamonado", "hamonado"],
+    "Pork sisig": ["pork sisig", "sisig"],
+    "Beef kaldereta": ["caldereta", "kaldereta", "beef caldereta", "beef kaldereta", "kalderetang baka"],
+    "Dinakdakan": ["dinakdakan"],
+    "Pork kilawen": ["pork kilawen", "kilawen", "kilawin"],
+    "Hotdog": ["hotdog", "hot dog", "hotdogs"],
+    "Sliced ham": ["sliced ham"],
+    "Fried galunggong": ["fried galunggong", "galunggong", "pritong galunggong"],
+    "Escabeche": ["escabeche"],
+    "Sarciadong tilapia": ["sarciadong tilapia", "sarciado", "tilapia"],
+    "Sardines guisado": ["sardines guisado", "sardines", "sardinas", "ginisang sardinas"],
+    "Sinigang na isda": ["sinigang na isda", "sinigang isda", "fish sinigang"],
+    "Fried bangus": ["fried bangus", "pritong bangus"],
+    "Sinigang na hipon": ["sinigang na hipon", "sinigang hipon", "shrimp sinigang", "hipon"],
+    "Sinigang na bangus": ["sinigang na bangus", "sinigang bangus", "bangus", "milkfish sinigang"],
+    "Turon": ["turon"],
+    "Boiled saba": ["boiled saba", "nilagang saba", "saba"],
+    "Banana cue": ["banana cue", "bananacue"],
+    "Biscuit pack": ["biscuit pack", "biscuit", "biscuits"],
+    "Kutsinta": ["kutsinta"],
+    "Puto": ["puto"],
+    "Puto with cheese": ["puto with cheese", "cheese puto", "puto keso"],
+    "Gulaman": ["gulaman"],
+    "Fried lumpia": ["fried lumpia", "lumpia", "lumpiang shanghai"],
+    "Mami soup": ["mami soup", "mami"],
+    "Champorado": ["champorado", "tsampurado"]
   };
   /* well known dishes that are not on the price board */
   var OFFBOARD = [
     { name: "Kare-kare", al: ["kare kare", "karekare"], allergens: ["Peanut"], note: "Kare-kare is traditionally made with a peanut sauce." },
-    { name: "Pinakbet", al: ["pinakbet", "pakbet"] },
-    { name: "Sisig", al: ["sisig"] },
     { name: "Tapsilog", al: ["tapsilog"] },
     { name: "Bistek Tagalog", al: ["bistek tagalog", "bistek"] },
     { name: "Lechon", al: ["lechon"] },
-    { name: "Pancit", al: ["pancit"] },
     { name: "Bulalo", al: ["bulalo"] },
     { name: "Nilaga", al: ["nilaga"] }
   ];
-  var SNACKS = ["Lugaw", "Fried egg and rice", "Arroz caldo w/ egg"];
-  var VEG = ["Adobong Kangkong", "Chop Suey"];
   /* words people type for each of the seven groups, toyo counts for two */
   var ALLERGEN_WORDS = {
     shellfish: ["shellfish", "shrimp", "hipon", "prawn", "prawns", "crab", "alimango", "squid", "pusit", "mussels", "tahong", "bagoong alamang", "oyster sauce"],
@@ -114,6 +165,7 @@
   }
   function budgetOf(p) { return p && p.budget >= 50 ? Math.round(p.budget) : 100; }
   function kcalTargetOf() { return W.NutriTipid && W.NutriTipid.kcalTarget ? W.NutriTipid.kcalTarget() : 1500; }
+  function has(v) { return typeof v === "number" && isFinite(v); }
   function hit(list, name) {
     return list.some(function (v) { return String(v).toLowerCase() === String(name).toLowerCase(); });
   }
@@ -151,17 +203,28 @@
   }
 
   /* dishes with the admin board applied, same rules as the planner */
+  function catKey(c) {
+    var F = W.NutriTipidFoods;
+    return F && F.catKey ? F.catKey(c) : String(c == null ? "ulam" : c).toLowerCase();
+  }
   function catalogue() {
     var B = W.NutriTipidBoard;
     var base = Array.isArray(W.NutriTipidFoods) ? W.NutriTipidFoods : [];
     var list = [];
+    function nutr(d, s) {
+      d.serving = typeof s.serving === "string" ? s.serving : null;
+      d.grams = has(s.grams) ? s.grams : null;
+      d.method = typeof s.method === "string" ? s.method : null;
+      ["carbs", "fat", "sodium", "iron", "vitA", "vitC"].forEach(function (k) { d[k] = has(s[k]) ? s[k] : null; });
+      return d;
+    }
     base.forEach(function (f) {
-      var d = { key: f.name, name: f.name, price: f.price, kcal: f.kcal, protein: f.protein, cat: f.cat || "Ulam", al: (f.al || []).slice(), extra: false, src: f };
+      var d = nutr({ key: f.name, name: f.name, price: f.price, kcal: f.kcal, protein: f.protein, cat: catKey(f.cat), al: (f.al || []).slice(), extra: false, src: f }, f);
       if (B) {
         var m = B.metaOf(f.name);
         if (m) {
           if (m.name) d.name = m.name;
-          if (m.cat) d.cat = m.cat;
+          if (m.cat) d.cat = catKey(m.cat);
           if (m.al) d.al = m.al.slice();
           if (typeof m.kcal === "number") d.kcal = m.kcal;
           if (typeof m.protein === "number") d.protein = m.protein;
@@ -175,19 +238,26 @@
     });
     if (B) {
       B.extraDishes().forEach(function (x) {
-        list.push({
+        list.push(nutr({
           key: x.name, name: x.name, price: B.priceOf(x.name, x.price), kcal: x.kcal, protein: x.protein,
-          cat: x.cat || "Ulam", al: (x.al || []).slice(), extra: true, active: B.isActive(x.name), src: x
-        });
+          cat: catKey(x.cat), al: (x.al || []).slice(), extra: true, active: B.isActive(x.name), src: x
+        }, x));
       });
     }
     return list;
   }
   function live(list) { return list.filter(function (d) { return d.active; }); }
   function ppp(d) { return d.price > 0 ? d.protein / d.price : d.protein; }
-  function isSnack(d) { return SNACKS.indexOf(d.key) >= 0 || (d.extra && d.cat === "Rice meal"); }
+  function isSnack(d) { return d.cat === "snack"; }
+  function isMain(d) { return d.cat === "ulam" || d.cat === "veggie" || d.cat === "egg" || d.cat === "seafood"; }
+  function plainRice(list) {
+    for (var i = 0; i < list.length; i++) if (list[i].key === "Plain rice") return list[i];
+    return null;
+  }
   function aliasesOf(d) {
     var a = (ALIASES[d.key] || []).concat([d.name, d.key]);
+    var FA = W.NutriTipidFoodAliases || {};
+    Object.keys(FA).forEach(function (k) { if (FA[k] === d.key) a.push(k); });
     return a.map(norm).filter(function (x, i, arr) { return x && arr.indexOf(x) === i; });
   }
 
@@ -360,6 +430,7 @@
     return [
       "Your P" + budget + " a day is split into lunch up to P" + c + ", dinner up to P" + c + " and snack up to P" + s + ".",
       "Dishes with your allergens are removed first.",
+      "A main meal is 1 cup of plain rice plus one dish, or a rice dish like lugaw or champorado on its own.",
       "Inside each cap, dishes are ranked by protein per peso and rotated by day so the week varies.",
       "Breakfast is packed from home at P0 until you mark it as bought on campus."
     ];
@@ -436,8 +507,12 @@
       else parts.push(T("Here is how the planner treats " + d.name + ". Open the Planner page to see where it lands in your week."));
       var items = [];
       var c = Math.floor(budget * 0.4), s = Math.floor(budget * 0.2);
-      if (isSnack(d)) items.push("It sits in the breakfast and snack pool, which is capped at P" + s + " for a snack.");
-      else items.push("At P" + d.price + " it " + (d.price <= c ? "fits" : "is over") + " the P" + c + " cap for lunch and dinner.");
+      var rice = plainRice(env.cat);
+      if (isSnack(d)) items.push("It sits in the snack pool, which is capped at P" + s + " for a snack.");
+      else if (isMain(d) && rice) {
+        var meal = d.price + rice.price;
+        items.push("With 1 cup of plain rice (P" + rice.price + ") the meal costs P" + meal + ", so it " + (meal <= c ? "fits" : "is over") + " the P" + c + " cap for lunch and dinner.");
+      } else items.push("At P" + d.price + " it " + (d.price <= c ? "fits" : "is over") + " the P" + c + " cap for lunch and dinner.");
       items.push("It gives " + ppp(d).toFixed(2) + " g of protein per peso (" + d.protein + " g for P" + d.price + ").");
       var bad = conflicts(d.al);
       if (bad.length) items.push("It lists " + joinList(bad) + ", which is on your allergy list, so the planner leaves it out.");
@@ -452,22 +527,34 @@
     return out("why", parts, ["What can I afford today?", "What is protein per peso?"]);
   }
 
+  function thou(v) { return typeof v === "number" && v >= 1000 ? String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ",") : v; }
+
+  function methodLine(d) {
+    if (d.method === "PhilFCT direct") return "Data: From PhilFCT.";
+    if (d.method === "PhilFCT computed") return "Data: Computed from PhilFCT ingredients.";
+    if (d.method === "Estimate") return "Data: Estimate.";
+    if (d.method) return "Data: " + d.method + ".";
+    return "";
+  }
+
   function dishRows(d) {
     var rows = [["Calories", d.kcal + " kcal"], ["Protein", d.protein + " g"]];
-    var s = d.src || {};
-    if (isFinite(s.carbs)) rows.push(["Carbs", s.carbs + " g"]);
-    if (isFinite(s.fat)) rows.push(["Fat", s.fat + " g"]);
-    if (isFinite(s.sodium)) rows.push(["Sodium", s.sodium + " mg"]);
-    if (isFinite(s.iron)) rows.push(["Iron", s.iron + " mg"]);
+    if (d.serving) rows.unshift(["Serving", d.serving + (has(d.grams) && !/\d\s*g\b/.test(d.serving) ? " (about " + d.grams + " g)" : "")]);
+    if (has(d.carbs)) rows.push(["Carbs", d.carbs + " g"]);
+    if (has(d.fat)) rows.push(["Fat", d.fat + " g"]);
+    if (has(d.sodium)) rows.push(["Sodium", thou(d.sodium) + " mg"]);
+    if (has(d.iron)) rows.push(["Iron", d.iron + " mg"]);
+    if (has(d.vitA)) rows.push(["Vitamin A", thou(d.vitA) + " \u00B5g RE"]);
+    if (has(d.vitC)) rows.push(["Vitamin C", d.vitC + " mg"]);
     rows.push(["Price", "P" + d.price]);
     rows.push(["Allergens", d.al.length ? d.al.join(", ") : "None listed"]);
     return rows;
   }
   function conditionNote(d, prof) {
-    var s = d.src || {}, cons = listOf(prof, "conditions"), bits = [];
-    if (hit(cons, "Hypertension") && isFinite(s.sodium)) bits.push("hypertension and " + s.sodium + " mg sodium");
-    if (hit(cons, "Diabetes") && isFinite(s.carbs)) bits.push("diabetes and " + s.carbs + " g carbs");
-    if (hit(cons, "Anemia") && isFinite(s.iron)) bits.push("anemia and " + s.iron + " mg iron");
+    var cons = listOf(prof, "conditions"), bits = [];
+    if (hit(cons, "Hypertension") && has(d.sodium)) bits.push("hypertension and " + d.sodium + " mg sodium");
+    if (hit(cons, "Diabetes") && has(d.carbs)) bits.push("diabetes and " + d.carbs + " g carbs");
+    if (hit(cons, "Anemia") && has(d.iron)) bits.push("anemia and " + d.iron + " mg iron");
     if (!bits.length) return null;
     return "You listed " + joinList(bits) + ". The PCU University Clinic can tell you what suits you.";
   }
@@ -489,6 +576,11 @@
       if (bad2.length) first = d.name + " is not safe for you. It lists " + joinList(bad2) + ", which is on your allergy list.";
       else if (d.al.length) first = d.name + " lists " + joinList(d.al) + ". None of it is on your allergy list.";
       else first = "No allergens are listed for " + d.name + ", so nothing on your allergy list conflicts.";
+    } else if (nutOf(t, false)) {
+      var nu = nutOf(t, false);
+      first = has(d[nu.key])
+        ? d.name + " has " + thou(d[nu.key]) + " " + nu.unit + " of " + nu.label + " per serving" + (d.serving ? " (" + d.serving + ")." : ".")
+        : "I don't have " + nu.label + " for " + d.name + " yet.";
     } else if (/\bprotein\b/.test(t)) first = d.name + " has " + d.protein + " g of protein per serving.";
     else if (/\b(calories?|kcal|energy)\b/.test(t)) first = d.name + " has about " + d.kcal + " kcal per serving.";
     else if (/\b(price|cost|costs|magkano|how much is|how much does)\b/.test(t)) first = d.name + " costs P" + d.price + " on the board.";
@@ -503,8 +595,10 @@
     if (cn) parts2.push(T(cn));
     else if (/\bsafe\b/.test(t) && listOf(env.prof, "conditions").length) parts2.push(T("For anything about your health conditions, ask the PCU University Clinic."));
     if (!d.active) parts2.push(N("This dish is switched off on the price board right now."));
-    if (!isFinite((d.src || {}).carbs)) parts2.push(N("Carbs, fat and micronutrients are not in the dish data yet."));
+    if (!has(d.carbs)) parts2.push(N("This dish was added on the board with calories and protein only. Its carbs, fat, sodium, iron and vitamins are blank."));
     if (W.NutriTipidAllergenNote) parts2.push(N(W.NutriTipidAllergenNote));
+    var ml = methodLine(d);
+    if (ml) parts2.push(N(ml));
     parts2.push(N(ESTIMATE));
     return out("food", parts2, ["Why is " + d.name + " in my plan?", "High protein under P50"]);
   }
@@ -533,9 +627,25 @@
     return out("compare", parts, ["Why is " + a.name + " in my plan?", "What can I afford today?"]);
   }
 
+  /* nutrients a question can name, longest forms first. rank = true also
+     lets the bare word count, as in "low sodium" */
+  var NUTS = [
+    { re: /\b(vitamin c|vit c|vitc)\b/, key: "vitC", label: "vitamin C", unit: "mg", ord: -1 },
+    { re: /\b(vitamin a|vit a|vita)\b/, key: "vitA", label: "vitamin A", unit: "\u00B5g RE", ord: -1 },
+    { re: /\biron\b/, key: "iron", label: "iron", unit: "mg", ord: -1 },
+    { re: /\b(sodium|salt|salty)\b/, key: "sodium", label: "sodium", unit: "mg", ord: 1 },
+    { re: /\b(carbs?|carbohydrates?)\b/, key: "carbs", label: "carbohydrates", unit: "g", ord: 1, one: true },
+    { re: /\b(fat|fats)\b/, key: "fat", label: "fat", unit: "g", ord: 1, one: true }
+  ];
+  /* ranking only covers iron, vitamins and sodium, carbs and fat are
+     looked up for a named dish */
+  function nutOf(t, rank) {
+    for (var i = 0; i < NUTS.length; i++) {
+      if (NUTS[i].re.test(t) && !(rank && NUTS[i].one)) return NUTS[i];
+    }
+    return null;
+  }
   var UNAVAILABLE = [
-    { re: /\b(iron)\b/, label: "iron" },
-    { re: /\bvitamins?\b/, label: "vitamin" },
     { re: /\b(calcium)\b/, label: "calcium" },
     { re: /\b(fiber|fibre)\b/, label: "fiber" }
   ];
@@ -544,15 +654,22 @@
     for (i = 0; i < UNAVAILABLE.length; i++) {
       if (UNAVAILABLE[i].re.test(t)) {
         return out("find", [
-          T("I don't have " + UNAVAILABLE[i].label + " values for each dish yet, so I can't rank dishes by it."),
-          T("The board lists calories, protein and price per dish. The dashboard shows your daily micronutrients as a share of RENI."),
+          T("I don't have " + UNAVAILABLE[i].label + " values for the dishes, so I can't rank dishes by it."),
+          T("The board lists calories, protein, carbs, fat, sodium, iron, vitamin A, vitamin C and price per dish. The dashboard shows your daily micronutrients as a share of RENI."),
           N(ESTIMATE)
         ], ["High protein under P50", "What is RENI?"]);
       }
     }
+    var nut = nutOf(t, true);
+    if (!nut && /\bvitamins?\b|\bvit\b/.test(t)) {
+      return out("find", [
+        T("I have vitamin A and vitamin C values for each dish. Ask for high vitamin A or high vitamin C and I can rank them."),
+        N(ESTIMATE)
+      ], ["High vitamin C dishes", "High iron dishes"]);
+    }
     var applied = [], avoid = env.avoid.slice(), fromText = textAvoid(t);
     fromText.forEach(function (a) { if (!hit(avoid, a)) avoid.push(a); });
-    var list = live(env.cat);
+    var list = live(env.cat).filter(function (d) { return d.key !== "Plain rice"; });
     var metric = "protein per peso";
     var m = /\b(under|below|less than|within|max|up to)\s*p(\d+)\b/.exec(t) || /\bp(\d+) or less\b/.exec(t);
     var mk = /\b(under|below|less than|within|max|up to)\s*(\d{2,4})\s*(kcal|calories|calorie|cals?)\b/.exec(t);
@@ -567,16 +684,22 @@
       applied.push("under P" + cap$);
     }
     if (/\bhigh protein\b|\bprotein\b/.test(t)) applied.push("high protein");
+    if (nut) {
+      list = list.filter(function (d) { return has(d[nut.key]); });
+      metric = nut.key;
+      applied.push(nut.ord < 0 ? "high " + nut.label : "low " + nut.label);
+    }
     if (/\b(low cal|low calorie|low calories)\b/.test(t)) { metric = "calories"; applied.push("low calorie"); }
     if (/\b(cheap|cheapest|affordable|budget friendly)\b/.test(t) && !m) { metric = "price"; applied.push("cheap"); }
     if (/\b(vegetables?|veggies?|gulay)\b/.test(t)) {
-      list = list.filter(function (d) { return VEG.indexOf(d.key) >= 0; });
+      list = list.filter(function (d) { return d.cat === "veggie"; });
       applied.push("vegetable dishes");
     }
     var drop = avoid.length;
     list = list.filter(function (d) { return !conflicts(d.al, fromText).length; });
     if (drop) applied.push("no " + avoid.map(function (a) { return a.toLowerCase(); }).join(", no "));
     list.sort(function (x, y) {
+      if (nut && metric === nut.key) return nut.ord * (x[nut.key] - y[nut.key]) || x.price - y.price;
       if (metric === "calories") return x.kcal - y.kcal;
       if (metric === "price") return x.price - y.price || ppp(y) - ppp(x);
       return ppp(y) - ppp(x) || x.price - y.price;
@@ -586,9 +709,11 @@
       return out("find", [T("Nothing on the board matches those filters (" + shown + ")."), N(ESTIMATE)], ["What can I afford today?", "High protein under P50"]);
     }
     var top = list.slice(0, 3).map(function (d) {
-      return d.name + ": P" + d.price + ", " + d.protein + " g protein, " + d.kcal + " kcal";
+      var lead = nut ? d[nut.key] + " " + nut.unit + " " + nut.label + ", " : "";
+      return d.name + ": P" + d.price + ", " + lead + d.protein + " g protein, " + d.kcal + " kcal";
     });
-    var note = (fromText.length ? "" : (env.avoid.length ? "Your profile allergens are excluded. " : "")) + "Ranked by " + metric + ".";
+    var label = nut ? nut.label + " per serving, " + (nut.ord < 0 ? "highest" : "lowest") + " first" : metric;
+    var note = (fromText.length ? "" : (env.avoid.length ? "Your profile allergens are excluded. " : "")) + "Ranked by " + label + ".";
     return out("find", [T("Top picks. Filters: " + shown + "."), L(top), T(note), N(ESTIMATE)], ["What can I afford today?", "Am I on track?"]);
   }
 
@@ -687,7 +812,7 @@
   }
 
   var WHY = /\bwhy\b|\bin my plan\b|\bexplain my plan\b|\bhow is my plan\b/;
-  var FIND = /\b(protein|cheap|cheapest|affordable|iron|vitamins?|calcium|fiber|fibre|low cal|low calorie|low calories|vegetables?|veggies?|gulay|recommend|suggest|something|filling)\b|\b(under|below|less than|within|max|up to) p\d+|\bp\d+ or less|\b(under|below|less than|within|max|up to) \d{2,4} (kcal|calories|calorie|cals?)\b/;
+  var FIND = /\b(protein|cheap|cheapest|affordable|iron|vitamins?|vit|sodium|salt|salty|calcium|fiber|fibre|low cal|low calorie|low calories|vegetables?|veggies?|gulay|recommend|suggest|something|filling)\b|\b(under|below|less than|within|max|up to) p\d+|\bp\d+ or less|\b(under|below|less than|within|max|up to) \d{2,4} (kcal|calories|calorie|cals?)\b/;
   var AFFORD = /\b(afford|money left|budget left|pesos? left|left to spend|what can i eat|what should i eat|what to eat|can i still eat)\b/;
   var TODAY = /\b(calories left|kcal left|calories do i have|how many calories|how much did i spend|how much have i spent|spent today|spending today|calories today|eaten today|calorie target|daily target|my budget today)\b/;
   var PROGRESS = /\b(on track|when will i|reach|target|progress|weight|weigh|goal|trend|how am i doing)\b/;

@@ -12,10 +12,46 @@
     return fallback;
   }
 
+  /* the catalogue moved to the solver data, so older records keyed by the
+     13 prototype names migrate once on read (v2). foods.js may load after
+     this file, so the lookup is lazy and the migration waits for it */
+  function catalogue() {
+    var F = window.NutriTipidFoods;
+    return F && typeof F.canon === "function" ? F : null;
+  }
+  function canon(name) {
+    var F = catalogue();
+    return F ? F.canon(name) : name;
+  }
+  function extraNames() {
+    var d = readJson("nutritipid-dishes", null);
+    var res = [];
+    if (d && Array.isArray(d.extras)) d.extras.forEach(function (x) { if (x && x.name) res.push(x.name); });
+    return res;
+  }
+  function renameKeys(obj, skip) {
+    var res = {};
+    Object.keys(obj).forEach(function (k) {
+      var nk = skip.indexOf(k) >= 0 ? k : canon(k);
+      if (nk !== k && Object.prototype.hasOwnProperty.call(obj, nk)) nk = k;
+      if (!Object.prototype.hasOwnProperty.call(res, nk)) res[nk] = obj[k];
+    });
+    return res;
+  }
+
   function board() {
     var b = readJson("nutritipid-priceboard", null);
     if (!b || typeof b !== "object" || !b.prices) b = { prices: {}, inactive: [] };
     if (!Array.isArray(b.inactive)) b.inactive = [];
+    if (b.v !== 2 && catalogue()) {
+      var skip = extraNames();
+      b.prices = renameKeys(b.prices, skip);
+      var seen = [];
+      b.inactive = b.inactive.map(function (n) { return skip.indexOf(n) >= 0 ? n : canon(n); })
+        .filter(function (n) { if (seen.indexOf(n) >= 0) return false; seen.push(n); return true; });
+      b.v = 2;
+      saveBoard(b);
+    }
     return b;
   }
   function saveBoard(b) {
@@ -29,15 +65,34 @@
     return M[d.getMonth()] + " " + d.getDate() + ", " + h12 + ":" + ("0" + d.getMinutes()).slice(-2) + (d.getHours() < 12 ? " AM" : " PM");
   }
 
+  /* a key is the catalogue name, an old name or an admin-added name */
+  function keyOf(name) {
+    return extraNames().indexOf(name) >= 0 ? name : canon(name);
+  }
   function priceOf(name, basePrice) {
     var b = board();
-    var v = b.prices[name];
+    var v = b.prices[keyOf(name)];
     return typeof v === "number" ? v : basePrice;
   }
   function isActive(name) {
-    return board().inactive.indexOf(name) < 0;
+    return board().inactive.indexOf(keyOf(name)) < 0;
+  }
+  /* price history entries carry dish names too, same one-time migration */
+  function histStore() {
+    var h = readJson("nutritipid-pricehistory", null);
+    if (!h || !Array.isArray(h.entries)) return null;
+    if (h.v !== 2 && catalogue()) {
+      var skip = extraNames();
+      h.entries.forEach(function (e) {
+        if (e && typeof e.food === "string" && skip.indexOf(e.food) < 0) e.food = canon(e.food);
+      });
+      h.v = 2;
+      try { localStorage.setItem("nutritipid-pricehistory", JSON.stringify(h)); } catch (e) {}
+    }
+    return h;
   }
   function setPrice(name, newPrice, by, base) {
+    name = keyOf(name);
     if (!(newPrice >= 0)) return false;
     if (Math.round(newPrice) !== newPrice || newPrice % 5 !== 0) return false;
     var b = board();
@@ -45,11 +100,11 @@
     if (newPrice === old) return false;
     b.prices[name] = newPrice;
     saveBoard(b);
-    var h = readJson("nutritipid-pricehistory", null);
-    if (!h || !Array.isArray(h.entries)) {
-      h = { entries: [
-        { food: "Beef Caldereta", old: 50, new: 55, by: "admin@example.com", at: "Sep 22, 10:05 AM" },
-        { food: "Chicken Tinola", old: 40, new: 45, by: "admin@example.com", at: "Sep 8, 3:40 PM" }
+    var h = histStore();
+    if (!h) {
+      h = { v: 2, entries: [
+        { food: "Beef kaldereta", old: 50, new: 55, by: "admin@example.com", at: "Sep 22, 10:05 AM" },
+        { food: "Chicken tinola", old: 40, new: 45, by: "admin@example.com", at: "Sep 8, 3:40 PM" }
       ] };
     }
     h.entries.push({ food: name, old: typeof old === "number" ? old : null, new: newPrice, by: by, at: stampTime() });
@@ -57,6 +112,7 @@
     return true;
   }
   function toggleActive(name) {
+    name = keyOf(name);
     var b = board();
     var i = b.inactive.indexOf(name);
     if (i >= 0) b.inactive.splice(i, 1); else b.inactive.push(name);
@@ -64,8 +120,8 @@
     return b.inactive.indexOf(name) < 0;
   }
   function history() {
-    var h = readJson("nutritipid-pricehistory", null);
-    return h && Array.isArray(h.entries) ? h.entries.slice().reverse() : [];
+    var h = histStore();
+    return h ? h.entries.slice().reverse() : [];
   }
   function deactivated() {
     var d = readJson("nutritipid-deactivated", null);
@@ -87,14 +143,27 @@
   function extraDishes() {
     var d = readJson("nutritipid-dishes", null);
     var list = d && Array.isArray(d.extras) ? d.extras : [];
-    list.forEach(function (x) { if (x && Array.isArray(x.al)) x.al = normAl(x.al); });
+    list.forEach(function (x) {
+      if (!x) return;
+      if (Array.isArray(x.al)) x.al = normAl(x.al);
+      fillExtra(x);
+    });
     return list;
+  }
+  /* admin-added dishes only know price, kcal and protein, the rest of the
+     catalogue fields stay null until someone has values for them */
+  function fillExtra(x) {
+    ["serving", "carbs", "fat", "sodium", "iron", "vitA", "vitC"].forEach(function (k) {
+      if (typeof x[k] === "undefined") x[k] = null;
+    });
+    if (typeof x.source === "undefined") x.source = null;
+    return x;
   }
   function addExtra(dish) {
     var d = readJson("nutritipid-dishes", null);
     if (!d || typeof d !== "object") d = { extras: [] };
     if (!Array.isArray(d.extras)) d.extras = [];
-    d.extras.push(dish);
+    d.extras.push(fillExtra(dish));
     try { localStorage.setItem("nutritipid-dishes", JSON.stringify(d)); } catch (e) {}
   }
 
@@ -104,18 +173,24 @@
    */
   function dishMetas() {
     var m = readJson("nutritipid-dishmeta", null);
-    return m && typeof m === "object" && m.edits ? m.edits : {};
+    var edits = m && typeof m === "object" && m.edits ? m.edits : {};
+    if (m && m.edits && m.v !== 2 && catalogue()) {
+      edits = renameKeys(edits, extraNames());
+      saveMetas(edits);
+    }
+    return edits;
   }
   function saveMetas(edits) {
-    try { localStorage.setItem("nutritipid-dishmeta", JSON.stringify({ edits: edits })); } catch (e) {}
+    try { localStorage.setItem("nutritipid-dishmeta", JSON.stringify({ v: catalogue() ? 2 : 1, edits: edits })); } catch (e) {}
   }
   function metaOf(name) {
-    var e = dishMetas()[name];
+    var e = dishMetas()[keyOf(name)];
     if (!e || typeof e !== "object") return null;
     if (Array.isArray(e.al)) e.al = normAl(e.al);
     return e;
   }
   function setDishMeta(name, patch) {
+    name = keyOf(name);
     var edits = dishMetas();
     var cur = edits[name] || {};
     Object.keys(patch).forEach(function (k) {

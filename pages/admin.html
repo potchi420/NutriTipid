@@ -135,8 +135,9 @@ try {
   var PAGE = 8;
   var X_SVG = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
 
-  /* the 13 dishes come from foods.js, records stay keyed
-     by these names even after display edits */
+  /* the dishes come from foods.js, records stay keyed by the catalogue
+     name even after display edits. the dots and photos below are keyed by
+     the old prototype names and resolve through the catalogue aliases */
   var VIS = {
     "Lugaw": { dot: "L", color: "#8A6D1B" },
     "Arroz caldo w/ egg": { dot: "A", color: "#1F9D55" },
@@ -152,8 +153,19 @@ try {
     "Sinigang na Hipon": { dot: "H", color: "#E0876A", ink: "#1A2E22" },
     "Sinigang na Bangus": { dot: "F", color: "#4A7E96" }
   };
-  var BASE = window.NutriTipidFoods.map(function (f) {
-    var v = VIS[f.name] || {};
+  var Foods = window.NutriTipidFoods;
+  var FALLBACK = ["#8A6D1B", "#3E8E7E", "#7A4A21", "#4C7A45", "#2E7D5B", "#A34A24"];
+  var VISC = {};
+  Object.keys(VIS).forEach(function (k) { VISC[Foods.canon(k)] = VIS[k]; });
+  /* dishes without a photo or dot fall back to an initial on a hashed colour */
+  function visOf(name) {
+    if (VISC[name]) return VISC[name];
+    var code = 0;
+    for (var j = 0; j < name.length; j++) code = (code + name.charCodeAt(j)) % FALLBACK.length;
+    return { dot: name.charAt(0).toUpperCase(), color: FALLBACK[code] };
+  }
+  var BASE = Foods.map(function (f) {
+    var v = visOf(f.name);
     return {
       name: f.name, price: f.price, kcal: f.kcal, protein: f.protein, cat: f.cat,
       al: (f.al || []).slice(), dot: v.dot, color: v.color, ink: v.ink
@@ -174,10 +186,13 @@ try {
     "Beef Caldereta": "../assets/img/dishes/kaldereta.jpg",
     "Chop Suey": "../assets/img/dishes/chop-suey.jpg",
     "Sinigang na Hipon": "../assets/img/dishes/sinigang na hipon.webp",
-    "Sinigang na Bangus": "../assets/img/dishes/sinigang-bangus.jpg"
+    "Sinigang na Bangus": "../assets/img/dishes/sinigang-bangus.jpg",
+    "Champorado": "../assets/img/dishes/champorado.jpg",
+    "Beef pares": "../assets/img/dishes/pares.jpg",
+    "Pinakbet": "../assets/img/dishes/pinakbet.jpg"
   };
-
-  var FALLBACK = ["#8A6D1B", "#3E8E7E", "#7A4A21", "#4C7A45", "#2E7D5B", "#A34A24"];
+  var IMGC = {};
+  Object.keys(IMG).forEach(function (k) { IMGC[Foods.canon(k)] = IMG[k]; });
 
   /* Effective rows: meta edits overlay the base, extras carry their own.
      Source follows the schema's FoodSource lookup; "Computed" is the
@@ -195,7 +210,8 @@ try {
         price: d.price,
         kcal: typeof m.kcal === "number" ? m.kcal : d.kcal,
         protein: typeof m.protein === "number" ? m.protein : d.protein,
-        cat: m.cat || d.cat,
+        cat: Foods.catLabel(m.cat || d.cat),
+        rawCat: d.cat,
         al: m.al || d.al || [],
         nsrc: rowSource(m.source),
         dot: d.dot,
@@ -213,7 +229,7 @@ try {
         price: d.price,
         kcal: d.kcal,
         protein: d.protein,
-        cat: d.cat || "Ulam",
+        cat: Foods.catLabel(d.cat),
         al: d.al || [],
         nsrc: rowSource(d.source),
         dot: d.name.charAt(0).toUpperCase(),
@@ -299,7 +315,7 @@ try {
     if (d.ink) dot.style.color = d.ink;
     dot.textContent = d.dot;
     tw.appendChild(dot);
-    var img = IMG[d.key];
+    var img = IMGC[d.key];
     if (img) {
       var im = document.createElement("img");
       im.src = img;
@@ -455,6 +471,7 @@ try {
   var mode = "add";
   var editingKey = null;
   var editingBase = false;
+  var editingRaw = null;
   var lastFocus = null;
 
   function chipsOn(row, sel) {
@@ -530,6 +547,7 @@ try {
       sheetTitle.textContent = "Add dish";
       editingKey = null;
       editingBase = false;
+      editingRaw = null;
       dishName.value = "";
       dishCat.value = "Ulam";
       dishPrice.value = "";
@@ -541,6 +559,7 @@ try {
       sheetTitle.textContent = "Edit dish";
       editingKey = d.key;
       editingBase = !!d.base;
+      editingRaw = d.rawCat || null;
       dishName.value = d.name;
       dishCat.value = d.cat;
       dishPrice.value = B.priceOf(d.key, d.price);
@@ -585,9 +604,11 @@ try {
       B.addExtra({ name: name, price: price, kcal: kcal, protein: prot, cat: cat, al: al, source: nsrc });
       state.page = 9999; /* land on the new dish's page */
     } else if (editingBase) {
+      /* the sheet only offers three labels, so an untouched category keeps
+         the catalogue's finer one (veggie, egg, seafood) */
       B.setDishMeta(editingKey, {
         name: name === editingKey ? undefined : name,
-        cat: cat, al: al, kcal: kcal, protein: prot, source: nsrc
+        cat: Foods.catLabel(editingRaw) === cat ? undefined : cat, al: al, kcal: kcal, protein: prot, source: nsrc
       });
     } else {
       B.updateExtra(editingKey, {

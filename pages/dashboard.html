@@ -223,9 +223,9 @@ try {
     if (dish.custom || !dish.src) return dish.al || [];
     var meta = window.NutriTipidBoard ? NutriTipidBoard.metaOf(dish.src) : null;
     if (meta && Array.isArray(meta.al)) return meta.al;
-    var list = window.NutriTipidFoods || [];
-    for (var i = 0; i < list.length; i++) if (list[i].name === dish.src) return list[i].al || [];
-    return [];
+    /* src may be an old prototype name, find() resolves it through the aliases */
+    var hit = window.NutriTipidFoods && NutriTipidFoods.find ? NutriTipidFoods.find(dish.src) : null;
+    return hit ? hit.al || [] : [];
   }
   function blockedBy(dish) {
     return window.NutriTipid ? NutriTipid.allergenConflicts(alOf(dish)) : [];

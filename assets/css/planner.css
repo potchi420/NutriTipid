@@ -16,7 +16,8 @@ select.auth-input {
 .plan-wrap {
   width: min(880px, 100%);
   margin: 0 auto;
-  padding: 40px max(24px, env(safe-area-inset-left)) 88px;
+  /* bottom room = assistant launcher (48px + 20px offset) + a 40px gap */
+  padding: 40px max(24px, env(safe-area-inset-left)) calc(48px + 20px + 40px);
 }
 .plan-wrap h1 {
   margin: 10px 0 0;
@@ -33,10 +34,6 @@ select.auth-input {
   font-size: 13.5px;
   font-weight: 600;
   color: var(--muted);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 8px 14px;
-  background: var(--surface);
 }
 .profile-chip a {
   color: var(--stamp);
@@ -75,8 +72,8 @@ select.auth-input {
     font-size: 16px;
   }
   #planMeals .meal {
-    padding-top: 0;
-    padding-bottom: 0;
+    padding-top: 10px;
+    padding-bottom: 10px;
   }
 }
 /* wide layout, the diary sits left and the numbers stick right so the
@@ -108,6 +105,8 @@ select.auth-input {
   margin: 0;
   text-align: right;
 }
+/* two rows, two columns. each row's cells stretch to one height; the right
+   stacks let their last panel grow so both bottoms meet the left cell */
 .plan-cols {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
@@ -122,31 +121,167 @@ select.auth-input {
 .plan-main .plan-diary {
   margin-top: 0;
   flex: 1 1 auto;
+}
+.plan-main .form-note {
+  margin: 16px 0 0;
+}
+.plan-cols .day-nutri {
+  min-width: 0;
+}
+.plan-stack {
   display: flex;
   flex-direction: column;
-}
-.plan-main #planMeals {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-}
-.plan-main .meal {
-  flex: 1 1 auto;
-}
-.plan-rail {
-  display: grid;
-  grid-template-rows: auto auto 1fr;
   gap: 24px;
-  align-self: start;
-  position: sticky;
-  top: 90px;
+  min-width: 0;
+}
+.plan-stack > .panel:last-child {
+  flex: 1 1 auto;
+}
+/* day nutrition and the dish sheet share one row pattern, a label, a
+   dotted leader and the value, with an optional thin bar under it */
+.day-nutri .summary-num {
+  margin-top: 14px;
+  font-size: 44px;
+  line-height: 1;
+}
+.dn-block {
+  margin-top: 22px;
+}
+.dn-h {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.nl-row {
+  padding: 9px 0;
+}
+.nl-row + .nl-row {
+  border-top: 1px solid var(--line);
+}
+.nl-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+}
+.nl-k {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.nl-top .dots {
+  flex: 1;
+  min-width: 16px;
+  border-bottom: 2px dotted var(--line);
+  transform: translateY(-4px);
+}
+.nl-v {
+  font-weight: 700;
+  text-align: right;
+}
+.boost-open {
+  width: 100%;
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.boost-open .nl-k {
+  white-space: normal;
+  min-width: 0;
+}
+.boost-open .nl-v {
+  white-space: nowrap;
+}
+.boost-open:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+#boostNote {
+  margin-top: 12px;
+}
+.nl-p {
+  flex: none;
+  min-width: 44px;
+  text-align: right;
+  font-size: 13px;
+  color: var(--muted);
+}
+.nl-row .bar.thin {
+  height: 6px;
+  margin-top: 7px;
+}
+.meter-cap {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.nl-row .meter-cap {
+  margin-top: 4px;
+}
+.meal .who .meter-cap {
+  margin-top: 2px;
+}
+.dn-flag {
+  margin: 10px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.dn-flag:empty {
+  display: none;
+}
+.dn-src {
+  margin: 22px 0 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.dn-sub {
+  margin: 0 0 4px;
+}
+.dish-sheet {
+  max-height: 86vh;
+  z-index: 90;
+}
+.dish-scrim {
+  z-index: 80;
+}
+.dish-sheet .dn-h {
+  margin-top: 20px;
+}
+.dish-al {
+  margin: 16px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.dish-src {
+  margin-top: 12px;
+}
+.dish-src p {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.dish-actions {
+  margin-top: 16px;
+}
+.dish-actions:empty {
+  display: none;
 }
 .day-spend-panel {
   display: flex;
   flex-direction: column;
 }
 @media (min-width: 1001px) {
-  .plan-rail .panel {
+  .plan-stack .panel {
     padding: 18px 20px;
   }
 }
@@ -241,35 +376,35 @@ select.auth-input {
 .meal.swappable:hover {
   background: var(--soft);
 }
-.meal.swappable:focus-visible {
+.meal {
+  position: relative;
+}
+.meal-open {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  max-width: 100%;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meal-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.meal-open:focus-visible {
   outline: 2px solid var(--primary);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
-.swap-ico {
-  flex: none;
-  width: 26px;
-  height: 26px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--muted);
-}
-.meal.swappable:hover .swap-ico {
-  color: var(--primary);
-  border-color: var(--primary);
-}
-.swap-flag {
-  flex: none;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--stamp);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 2px 8px;
+.meal .sheet-btn {
+  position: relative;
+  z-index: 1;
 }
 .over-bud {
   color: #B3261E;
@@ -407,41 +542,91 @@ select.auth-input {
   }
 }
 @media (max-width: 1000px) {
+  /* one column: coverage, plan, day nutrition, week spend, FNRI score,
+     boost card, daily average, spend per day. the stacks dissolve so order can mix them */
   .plan-cols {
     grid-template-columns: minmax(0, 1fr);
   }
-  .plan-rail {
-    position: static;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto;
+  .plan-stack {
+    display: contents;
   }
-  .plan-rail .day-spend-panel {
-    grid-column: 1 / -1;
-  }
-  .plan-main .meal {
-    flex: none;
-  }
-}
-@media (max-width: 480px) {
-  /* phones: the claim button drops to its own line so the name keeps
-     its width, and the from-home pill takes a line below the note */
-  .plan-main .meal {
-    flex-wrap: wrap;
-  }
-  .plan-main .sheet-btn {
-    order: 1;
-    flex: 1 1 100%;
-    margin-top: 10px;
-  }
-  .plan-main .swap-flag {
-    display: block;
-    width: max-content;
-    margin-top: 6px;
-  }
+  .plan-main { order: 1; }
+  .plan-cols .day-nutri { order: 2; }
+  .plan-stack-a > :first-child { order: 3; }
+  .plan-stack-b > :first-child { order: 4; }
+  .plan-stack-b > :nth-child(2) { order: 6; }
+  .plan-stack-b > :last-child { order: 5; }
+  .plan-stack-a > :last-child { order: 7; }
 }
 @media (max-width: 640px) {
-  .plan-rail {
-    grid-template-columns: 1fr;
+  /* phones: names wrap, and the row button drops under the price as a
+     compact button instead of a full-width bar */
+  .meal .who strong,
+  .meal .meal-open {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+  /* rows become two lines. line one is the dot and the text, line two
+     is price and kcal on the left with the compact button on the right.
+     a grid keeps the text column from being squeezed by its siblings */
+  .meal {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 14px;
+    row-gap: 8px;
+    align-items: start;
+  }
+  .meal .meal-thumb {
+    grid-area: 1 / 1;
+  }
+  .meal .who {
+    grid-area: 1 / 2 / 2 / 4;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .meal .who span,
+  .meal .who .meter-cap {
+    display: block;
+    overflow-wrap: break-word;
+    white-space: normal;
+  }
+  .meal .nums {
+    grid-area: 2 / 2;
+    text-align: left;
+    align-self: center;
+  }
+  .meal .nums b,
+  .meal .nums span {
+    display: inline;
+  }
+  .meal .nums b {
+    margin-right: 8px;
+  }
+  .meal .sheet-btn {
+    grid-area: 2 / 3;
+    justify-self: end;
+    align-self: center;
+    margin: 0;
+  }
+  /* swap drawer rows have no dot, so they use two columns */
+  .meal.swap-cand {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .meal.swap-cand .who {
+    grid-area: 1 / 1 / 2 / 3;
+  }
+  .meal.swap-cand .nums {
+    grid-area: 2 / 1;
+  }
+  .meal.swap-cand .sheet-btn {
+    grid-area: 2 / 2;
+  }
+  .meal .sheet-btn {
+    min-height: 40px;
+    padding-top: 0;
+    padding-bottom: 0;
   }
   .plan-top {
     align-items: flex-start;
@@ -466,4 +651,17 @@ select.auth-input {
   .field-2 {
     grid-template-columns: 1fr;
   }
+}
+
+/* energy coverage sentence and the extra rice option, above the day */
+.cover-block .form-note {
+  margin: 0 0 12px;
+}
+.cover-block .agree-row {
+  margin-top: 0;
+  color: var(--ink);
+}
+.cover-block .cover-why {
+  margin: 4px 0 16px 28px;
+  font-size: 13px;
 }
