@@ -212,6 +212,7 @@ try {
       </div>
     </section>
   </div>
+  <p class="meter-cap" id="medNote" style="margin-top:20px">Planning aid, not medical advice. See the PCU University Clinic for health concerns.</p>
 </main>
 
 <nav class="tabbar" aria-label="App">
@@ -221,6 +222,13 @@ try {
 </nav>
 
 <script src="../assets/js/profile.js"></script>
+<script>
+(function () {
+  "use strict";
+  var msg = NutriTipid.referralText();
+  if (msg) document.getElementById("medNote").textContent = msg;
+})();
+</script>
 <script>
 /* Progress page: weight and adherence together. Mock data only, one
    deterministic pool. Every number on the page derives from it. */
@@ -553,7 +561,7 @@ try {
     }
     var pr = pairRate(rows);
     if ((fc.ok && Math.abs(fc.weekly) > 1) || (pr !== null && Math.abs(pr) > 1)) {
-      return { kind: "fast", text: "Faster than the recommended 0.5 to 1kg a week. Consider talking to the University Clinic." };
+      return { kind: "fast", text: "Faster than the recommended 0.5 to 1kg a week. Talk to the PCU University Clinic." };
     }
     if (plateauApplies(rows, goal)) {
       return { kind: "plateau", text: "No change for 2 weeks. Check your logged intake against your calorie target." };

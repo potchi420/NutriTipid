@@ -315,7 +315,7 @@
 /* Pressing Sign up without a consent marks the row itself, next to the
    box, instead of leaving one line of text under the whole form. */
 .agree-row.is-error {
-  outline: 2px solid var(--ink);
+  outline: 2px solid #B3261E;
   outline-offset: 5px;
   border-radius: 6px;
 }

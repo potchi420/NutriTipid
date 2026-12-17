@@ -1019,11 +1019,20 @@
     var wb = el("div", "na-bubble");
     wb.appendChild(el("p", "na-p", "Hi! I can look up dishes, check your budget, explain your plan and progress, and define nutrition terms. I don't give medical advice."));
     welcome.appendChild(wb);
+    var refP = null;
+    function showReferral() {
+      var msg = W.NutriTipid && W.NutriTipid.referralText ? W.NutriTipid.referralText() : "";
+      if (!msg) { if (refP) { wb.removeChild(refP); refP = null; } return; }
+      if (!refP) { refP = el("p", "na-p", msg); wb.appendChild(refP); }
+      else refP.textContent = msg;
+    }
+    showReferral();
     log.appendChild(welcome);
     sugs(STARTERS);
 
     var isOpen = false;
     function openPanel() {
+      showReferral();
       isOpen = true;
       panel.classList.add("is-open");
       panel.setAttribute("aria-hidden", "false");

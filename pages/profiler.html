@@ -159,6 +159,7 @@ try {
           <button type="button" class="chip" data-val="Anemia">Anemia</button>
           <button type="button" class="chip is-on" data-val="None">None</button>
         </div>
+        <p class="form-note" id="refNote" role="status" hidden></p>
         <span class="auth-label">Allergies</span>
         <div class="chip-row" id="allRow">
           <button type="button" class="chip" data-val="Shellfish">Shellfish</button>
@@ -413,7 +414,18 @@ try {
   var numsBody = document.getElementById("numsBody");
   var nClamp = document.getElementById("nClamp");
   function put(id, t) { document.getElementById(id).textContent = t; }
+  /* referral note: shown whenever conditions or BMI suggest seeing the
+     clinic first, never blocks saving */
+  var refNote = document.getElementById("refNote");
+  function updRefNote() {
+    var msg = NutriTipid.referralText(bodyOk() ? { conditions: chipsIn("conRow"), weight: kgNow(), height: cmNow() }
+      : { conditions: chipsIn("conRow") });
+    refNote.textContent = msg;
+    refNote.hidden = !msg;
+  }
+  document.getElementById("conRow").addEventListener("click", updRefNote);
   function upd() {
+    updRefNote();
     updGoal();
     budgetOut.textContent = "P" + budget.value;
     factBudget.textContent = "P" + budget.value;

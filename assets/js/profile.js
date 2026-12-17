@@ -238,7 +238,60 @@
     return Math.round(score * 10) / 10;
   }
 
+  /* reasons to see a professional before following a plan, empty = none.
+     each is a short phrase that reads after "With" or "lists". conditions
+     are the saved health conditions ("None" never counts). BMI uses the
+     WHO adult BMI classification: under 18.5 underweight, 30 and over
+     obese. weight kg and height cm, only when both are plausible
+   */
+  function referralParts(src) {
+    var p = src || readProfile();
+    var parts = { conditions: [], bmi: "" };
+    if (!p) return parts;
+    (Array.isArray(p.conditions) ? p.conditions : []).forEach(function (c) {
+      var t = typeof c === "string" ? c.trim().toLowerCase() : "";
+      if (t && t !== "none" && parts.conditions.indexOf(t) < 0) parts.conditions.push(t);
+    });
+    var w = Number(p.weight);
+    var h = Number(p.height);
+    if (w >= 30 && w <= 200 && h >= 130 && h <= 220) {
+      var bmi = w / Math.pow(h / 100, 2);
+      if (bmi < 18.5) parts.bmi = "underweight";
+      else if (bmi >= 30) parts.bmi = "obese";
+    }
+    return parts;
+  }
+
+  function referral(src) {
+    var parts = referralParts(src);
+    var out = parts.conditions.slice();
+    if (parts.bmi === "underweight") out.push("an underweight BMI");
+    else if (parts.bmi === "obese") out.push("a BMI in the obese range");
+    return out;
+  }
+
+  /* the one shared referral message, "" when there is no reason to refer */
+  function referralText(src) {
+    var parts = referralParts(src);
+    var ask = "Please consult the PCU University Clinic or your doctor before changing your diet.";
+    var general = "NutriTipid gives general meal planning only and does not replace medical advice.";
+    var con = parts.conditions.length ? joinReasons(parts.conditions) : "";
+    if (con && parts.bmi) return "You listed " + con + ", and your BMI is in the " + parts.bmi + " range. " + general + " " + ask;
+    if (con) return "You listed " + con + ". " + general + " " + ask;
+    if (parts.bmi) return "Your BMI is in the " + parts.bmi + " range. " + ask;
+    return "";
+  }
+
+  /* "a", "a and b", "a, b and c" */
+  function joinReasons(list) {
+    if (list.length < 2) return list.join("");
+    return list.slice(0, -1).join(", ") + " and " + list[list.length - 1];
+  }
+
   window.NutriTipid = {
+    referral: referral,
+    referralText: referralText,
+    joinReasons: joinReasons,
     pdri: pdri,
     fnriScore: fnriScore,
     fnriParts: fnriParts,

@@ -134,6 +134,7 @@ try {
       </div>
     </aside>
   </div>
+  <p class="verdict" id="medNote" style="margin-top:20px" hidden></p>
 </main>
 
 <div class="sheet-scrim" id="addScrim" aria-hidden="true"></div>
@@ -189,6 +190,15 @@ try {
 </section>
 
 <script src="../assets/js/profile.js"></script>
+<script>
+(function () {
+  "use strict";
+  var msg = NutriTipid.referralText();
+  var n = document.getElementById("medNote");
+  n.textContent = msg || "Planning aid, not medical advice. See the PCU University Clinic for health concerns.";
+  n.hidden = false;
+})();
+</script>
 <script src="../assets/js/board.js"></script>
 <script src="../assets/js/foods.js"></script>
 <script>

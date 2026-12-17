@@ -154,6 +154,7 @@ try {
       </div>
     </div>
     <p style="margin-top:20px"><a href="dashboard.html" class="text-link">View full dashboard</a></p>
+    <p class="form-note" id="medNote" style="margin-top:20px"></p>
   </div>
 </main>
 
@@ -1201,5 +1202,13 @@ try {
   </nav>
 <script src="../assets/js/assistant.js"></script>
 <script src="../assets/js/theme.js"></script>
+<script>
+(function () {
+  "use strict";
+  /* planning-aid line, replaced by the referral message when the profile asks for one */
+  var note = document.getElementById("medNote");
+  note.textContent = NutriTipid.referralText() || "Planning aid, not medical advice. See the PCU University Clinic for health concerns.";
+})();
+</script>
 </body>
 </html>
