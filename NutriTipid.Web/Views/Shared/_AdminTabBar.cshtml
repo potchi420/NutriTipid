@@ -1,0 +1,9 @@
+﻿@{
+    var nav = ViewData["Nav"] as string;
+    string? TabCls(string key) => nav == key ? "is-active" : null;
+    string? Cur(string key) => nav == key ? "page" : null;
+}
+<nav class="tabbar" aria-label="App">
+  <a href="/admin" class="@TabCls("/admin")" aria-current="@Cur("/admin")">Board</a>
+  <a href="/admin/console" class="@TabCls("/admin/console")" aria-current="@Cur("/admin/console")">Console</a>
+</nav>

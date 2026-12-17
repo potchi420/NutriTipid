@@ -1,0 +1,433 @@
+/* dashboard home, the daily loop and the four number cards */
+.dash-wrap {
+  width: min(1520px, 100%);
+  margin: 0 auto;
+  padding: 32px max(24px, env(safe-area-inset-left)) 88px;
+}
+.dash-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.dash-top .date-strip {
+  margin-top: 0;
+  flex: none;
+  width: min(400px, 100%);
+}
+.dash-wrap h1 {
+  margin: 10px 0 0;
+  font-size: clamp(32px, 5vw, 44px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.date-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 10px 12px;
+}
+.date-nav {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.date-nav:hover {
+  color: var(--ink);
+}
+.date-today {
+  font-weight: 800;
+  font-size: 16px;
+}
+/* summary strip, the four number cards share one row on pc and go 2x2 on phones */
+.hero-duo {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+  margin-top: 24px;
+}
+/* two column body, meals scroll on the left, the numbers stick right,
+   both columns end on one line */
+.dash-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 24px;
+  margin-top: 24px;
+}
+.dash-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.dash-main > .panel:last-child {
+  flex: 1 1 auto;
+}
+/* the two stretched panels center their content so leftover space sits
+   even up top and bottom, it does not pool at the bottom edge */
+.dash-main > .panel:last-child,
+.dash-rail > .panel:last-child {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.dash-rail {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 24px;
+  position: sticky;
+  top: 90px;
+}
+/* meals sit as a 2x2 on pc so the left column never hangs empty */
+@media (min-width: 1101px) {
+  #mealSecs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+  }
+  #mealSecs .meal-sec {
+    margin-top: 0;
+  }
+}
+/* week chips sit a bit larger in the panel and mark the over budget day */
+.week-tabs {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.week-tabs .day-tab {
+  padding: 9px 18px;
+}
+.week-tabs .day-tab.is-over {
+  color: #B3261E;
+  border-color: #B3261E;
+}
+.week-tabs .day-tab.is-over[aria-selected="true"] {
+  color: var(--bg);
+  border-color: var(--ink);
+}
+@media (max-width: 1100px) {
+  .hero-duo {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .dash-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dash-rail {
+    position: static;
+    margin-top: 24px;
+  }
+}
+@media (max-width: 560px) {
+  /* on phones the loop cards pack 2x2 so the strip stays one view */
+  .hero-duo {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hero-duo .panel {
+    padding: 18px;
+  }
+  .hero-duo .hero-num {
+    font-size: clamp(28px, 8.5vw, 38px);
+  }
+  .hero-duo .hero-cap {
+    font-size: 12.5px;
+  }
+}
+.hero-num {
+  font-size: clamp(44px, 6vw, 60px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.hero-cap {
+  font-size: 13.5px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.meal-sec {
+  margin-top: 24px;
+}
+.meal-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.meal-sec-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.add-btn {
+  background: none;
+  border: 0;
+  padding: 4px 2px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--stamp);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.add-btn:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+[data-theme="dark"] .add-btn {
+  color: var(--primary);
+}
+.macro-bar {
+  display: flex;
+  height: 12px;
+  border-radius: 99px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  margin-top: 16px;
+}
+.macro-bar i {
+  display: block;
+  height: 100%;
+}
+.macro-legend {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.macro-legend b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.dot-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 99px;
+  margin-right: 6px;
+}
+/* logged extras and the over budget mark, hero goes red. functional red only */
+.hero-num.is-over {
+  color: #B3261E;
+}
+.add-remove {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+.add-remove:hover {
+  color: #B3261E;
+  border-color: #B3261E;
+}
+.add-remove:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+@media (max-width: 480px) {
+  .dash-wrap {
+    padding-top: 24px;
+  }
+}
+
+/* Add-food sheet: your own foods sit above the campus board, and the
+   inline form takes the sheet's place while you type. */
+.custom-toggle {
+  width: 100%;
+  margin-top: 14px;
+  padding: 11px 16px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--stamp);
+  background: var(--surface);
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+.custom-toggle:hover {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+.custom-toggle:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.custom-form {
+  margin-top: 14px;
+}
+.custom-form[hidden] {
+  display: none;
+}
+.sheet.is-custom .sheet-list,
+.sheet.is-custom .sheet-note,
+.sheet.is-custom .custom-toggle {
+  display: none;
+}
+.custom-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.custom-field {
+  display: block;
+  min-width: 0;
+}
+.custom-wide {
+  grid-column: 1 / -1;
+}
+.custom-field > span {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.custom-field input {
+  padding: 11px 13px;
+  font-size: 14px;
+}
+.custom-msg {
+  min-height: 20px;
+  margin: 10px 2px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.custom-msg.is-error {
+  color: #B3261E;
+}
+.custom-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+/* The row actions stack: Add on top, a quiet Remove for your own foods. */
+.meal-actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.sheet-remove {
+  padding: 2px 4px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 2px;
+  cursor: pointer;
+  text-align: center;
+  transition: color 0.15s ease;
+}
+.sheet-remove:hover {
+  color: #B3261E;
+  text-decoration: underline;
+}
+.sheet-remove:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+/* Removing one of your saved foods asks inline, inside the list, so the
+   day's servings and the list entry go together. */
+.remove-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--soft);
+  animation: remove-drop 0.18s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+@keyframes remove-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.remove-confirm .remove-text {
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.remove-confirm .remove-text strong {
+  color: var(--ink);
+}
+.remove-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.sheet-btn.is-danger {
+  color: #B3261E;
+  border-color: #B3261E;
+}
+.sheet-btn.is-danger:hover {
+  color: #B3261E;
+  border-color: #B3261E;
+  background: var(--surface);
+}
+@media (max-width: 480px) {
+  .remove-confirm {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .remove-actions {
+    justify-content: flex-end;
+  }
+}
+@media (max-width: 380px) {
+  .custom-grid {
+    grid-template-columns: 1fr;
+  }
+  .custom-wide {
+    grid-column: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .remove-confirm {
+    animation: none;
+  }
+}

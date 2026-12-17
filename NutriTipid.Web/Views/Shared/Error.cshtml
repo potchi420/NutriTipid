@@ -1,0 +1,18 @@
+﻿@model ErrorViewModel
+@{
+    ViewData["Title"] = "Something went wrong - NutriTipid";
+    ViewData["Description"] = "Something went wrong on our side.";
+    ViewData["BodyClass"] = "auth-page";
+}
+@section Styles {
+<link rel="stylesheet" href="~/assets/css/auth.css">
+}
+<main class="auth-wrap">
+  <h1>Something went wrong.</h1>
+  <p class="auth-sub">The page could not be shown. Try again in a moment.</p>
+  @if (Model.ShowRequestId)
+  {
+    <p class="form-note">Request ID: <code>@Model.RequestId</code></p>
+  }
+  <p style="margin-top:20px"><a class="btn btn-primary" href="/">Back to home</a></p>
+</main>

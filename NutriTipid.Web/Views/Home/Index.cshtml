@@ -1,0 +1,487 @@
+﻿@{
+    ViewData["Title"] = "NutriTipid - Good food on any budget";
+    ViewData["Description"] = "NutriTipid builds 7-day meal plans from canteen and carinderia meals in Metro Manila. Price, calories, and macros checked against DOST-FNRI standards for any daily budget.";
+    ViewData["BodyClass"] = "landing";
+    ViewData["SkipTheme"] = true;
+}
+@section Styles {
+<link rel="stylesheet" href="~/assets/css/landing.css">
+}
+@section HeadScripts {
+<script>document.documentElement.classList.add('js')</script>
+}
+<header class="site-header">
+
+  <div class="wrap header-row flex items-center justify-between">
+    <a class="brand" href="#top" aria-label="NutriTipid home">
+      <img src="~/assets/img/logo_tight.svg" alt="NutriTipid" class="brand-logo" width="543" height="493" fetchpriority="high">
+    </a>
+    <nav class="main-nav" aria-label="Primary">
+      <a href="#miss">Why trackers miss</a>
+      <a href="#how">How plans are made</a>
+      <a href="#diary">Diary</a>
+      <a href="#budget">Budget</a>
+      <a href="#faq">Questions</a>
+    </nav>
+    <div class="header-actions">
+      <button id="themeBtn" class="theme-btn" aria-label="Switch color mode">
+        <svg id="themeMoon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <svg id="themeSun" class="is-hidden" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <span id="themeLabel">Dark</span>
+      </button>
+      <a href="/login" class="btn btn-primary btn-sm header-cta">Log in</a>
+      <button id="menuBtn" class="icon-btn" aria-expanded="false" aria-controls="mobileMenu" aria-label="Open menu">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+  <div id="mobileMenu" class="mobile-menu">
+    <div class="wrap">
+      <a href="#miss">Why trackers miss</a>
+      <a href="#how">How plans are made</a>
+      <a href="#diary">Diary</a>
+      <a href="#budget">Budget</a>
+      <a href="#faq">Questions</a>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- Hero slides: the grid pair crossfades, dots under; slide 1 is the one-sentence pitch -->
+  <section class="wrap hero">
+    <div class="hero-slides" id="heroSlides">
+      <div class="hero-slide is-on">
+        <div class="hero-grid">
+          <div>
+            <h1>Good food on<br><span class="underline-accent">any budget</span>.</h1>
+            <p class="hero-sub">Plan your week from local food outlets - every one priced and FNRI-checked. Log what you eat and watch your progress!</p>
+            <div class="hero-cta flex flex-wrap items-center">
+              <a href="#diary" class="btn btn-primary">See Thursday on P90</a>
+              <a href="#how" class="text-link">How the plan is made</a>
+            </div>
+            <div class="proof">
+              <p>Built from various meals and FNRI standards.</p>
+            </div>
+          </div>
+          <figure class="hero-figure">
+            <div class="hero-photo">
+              <img src="~/assets/img/dishes/pinakbet.jpg" alt="A bowl of pinakbet, Filipino vegetable stew" fetchpriority="high">
+            </div>
+            <div class="receipt" aria-label="Sample receipt for Thursday">
+              <div class="receipt-head"><strong>THU PLAN</strong><span>P90 of P100</span></div>
+              <div class="receipt-row"><span class="dish">Ginisang monggo</span><span class="dots"></span><span class="kcal">520 kcal</span><span class="peso">P35</span></div>
+              <div class="receipt-row"><span class="dish">Chicken adobo</span><span class="dots"></span><span class="kcal">520 kcal</span><span class="peso">P40</span></div>
+              <div class="receipt-row"><span class="dish">Lugaw</span><span class="dots"></span><span class="kcal">280 kcal</span><span class="peso">P15</span></div>
+              <div class="receipt-foot"><span class="total tabular">P90 total</span><span class="stamp">INSIDE BUDGET</span></div>
+            </div>
+          </figure>
+        </div>
+      </div>
+
+      <div class="hero-slide" data-k="week">
+        <div class="hero-grid hero-flip">
+          <figure class="hero-figure">
+            <div class="receipt receipt-week" aria-label="Sample week spend">
+              <div class="receipt-head"><strong>YOUR WEEK</strong><span>P585 of P700</span></div>
+              <div class="receipt-row"><span class="dish">Mon</span><span class="dots"></span><span class="peso">P90</span></div>
+              <div class="receipt-row"><span class="dish">Tue</span><span class="dots"></span><span class="peso">P80</span></div>
+              <div class="receipt-row"><span class="dish">Wed</span><span class="dots"></span><span class="peso">P75</span></div>
+              <div class="receipt-row"><span class="dish">Thu</span><span class="dots"></span><span class="peso">P95</span></div>
+              <div class="receipt-row"><span class="dish">Fri</span><span class="dots"></span><span class="peso">P90</span></div>
+              <div class="receipt-row"><span class="dish">Sat</span><span class="dots"></span><span class="peso">P80</span></div>
+              <div class="receipt-row"><span class="dish">Sun</span><span class="dots"></span><span class="peso">P75</span></div>
+              <div class="receipt-foot"><span class="total tabular">P585 total</span><span class="stamp">INSIDE BUDGET</span></div>
+            </div>
+          </figure>
+          <div>
+            <h2 class="hero-h2">A whole week, <span class="underline-accent">priced first</span>.</h2>
+            <p class="hero-sub">The solver picks the cheapest mix that still meets protein. Tap a meal to swap, and the peso total re-adds.</p>
+            <div class="hero-cta flex flex-wrap items-center">
+              <a href="#budget" class="btn btn-primary">See How It Works</a>
+              <a href="#how" class="text-link">How the plan is made</a>
+            </div>
+            <div class="proof">
+              <p>Solver runs per peso from the board, not a stock menu.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-slide" data-k="score">
+        <div class="hero-grid">
+          <div>
+            <h2 class="hero-h2">The week, <span class="underline-accent">on record</span>.</h2>
+            <p class="hero-sub">Track your meals and see how you're doing against your budget and nutritional goals.</p>
+            <div class="hero-cta flex flex-wrap items-center">
+              <a href="/signup" class="btn btn-primary">Register Now!</a>
+              <a href="#faq" class="text-link">Questions, answered</a>
+            </div>
+            <div class="proof">
+              <p>Numbers come from the same day rows the student sees.</p>
+            </div>
+          </div>
+          <div class="hero-stats">
+            <div class="panel stat">
+              <h2>Budget used</h2>
+              <div class="stat-num tabular">P98</div>
+              <p class="stat-cap">per day average</p>
+            </div>
+            <div class="panel stat">
+              <h2>Meals as planned</h2>
+              <div class="stat-num tabular">90%</div>
+              <p class="stat-cap">19 of 21 days in the plan</p>
+            </div>
+            <div class="panel stat">
+              <h2>Weight</h2>
+              <div class="stat-num tabular">-2.7 kg</div>
+              <p class="stat-cap">since Sep 1</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="hero-arrow l" aria-label="Previous slide">‹</button>
+      <button type="button" class="hero-arrow r" aria-label="Next slide">›</button>
+    </div>
+
+    <div class="hero-dots" role="tablist" aria-label="Hero slides">
+      <button type="button" class="hero-dot is-on" aria-label="Show slide 1"></button>
+      <button type="button" class="hero-dot" aria-label="Show slide 2"></button>
+      <button type="button" class="hero-dot" aria-label="Show slide 3"></button>
+    </div>
+  </section>
+  
+  <div class="board" aria-label="Canteen board prices this week">
+    <div class="wrap board-row">
+      <span class="board-title">From the board this week</span>
+        <div class="board-items tabular">
+          <span>Lugaw <b>P15</b></span><i>·</i>
+          <span>Kangkong <b>P25</b></span><i>·</i>
+          <span>Monggo <b>P35</b></span><i>·</i>
+          <span>Adobo <b>P40</b></span><i>·</i>
+          <span>Tinola <b>P45</b></span><i>·</i>
+          <span>Sinigang <b>P50</b></span>
+        </div>
+    </div>
+  </div>
+
+  <!-- Problem: editorial dividers, sticky heading -->
+  <section id="miss" class="wrap section">
+    <div class="split">
+      <div class="sticky-col">
+        <h2>Apps built elsewhere miss how Manila eats.</h2>
+        <p class="standfirst">Lunch across Metro Manila is rice plus one ulam. Generic trackers miss that in three places.</p>
+      </div>
+      <div class="fact-list">
+        <div class="fact">
+          <div class="fact-data tabular">+220<small>kcal per extra rice</small></div>
+          <div>
+            <h3>One extra cup erases the deficit</h3>
+            <p>Second rice adds 200 to 250 kcal with little protein. A generic log misses it.</p>
+          </div>
+        </div>
+        <div class="fact">
+          <div class="fact-data tabular">P75 - P120<small>real daily spend</small></div>
+          <div>
+            <h3>Guides show the plate, not the price</h3>
+            <p>Pinggang Pinoy shows the right plate. It never says how to pay for it on a tight daily budget.</p>
+          </div>
+        </div>
+        <div class="fact">
+          <div class="fact-data tabular">10 - 15<small>meals set the menu</small></div>
+          <div>
+            <h3>The shop decides before you do</h3>
+            <p>People eat what the canteen cooks. Plans should start from that list and its prices.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How: alternating rows with varied media -->
+  <section id="how" class="wrap section">
+    <h2>How a week gets planned.</h2>
+    <p class="standfirst">Your profile sets limits. The menu sets options. The solver picks the cheapest mix that meets protein.</p>
+
+    <div class="steps">
+      <div class="step">
+        <div class="step-text">
+          <span class="step-kicker">Step 1 of 4</span>
+          <h3>Your budget or baon sets the range</h3>
+          <p>Enter weight, activity, and pesos per day, or mark meals as packed from home. Out comes a daily target that keeps rice on the menu.</p>
+        </div>
+        <div class="step-media">
+          <div class="mock">
+            <label>Pesos per day</label>
+            <div class="field tabular">P100</div>
+            <label>Goal</label>
+            <div class="field">Hold weight through the term</div>
+            <label>Meals from home</label>
+            <div class="field">Baon for lunch, Tue + Thu</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step flip">
+        <div class="step-text">
+          <span class="step-kicker">Step 2 of 4</span>
+          <h3>The menu comes from the stall, not a search</h3>
+          <p>Staff encode top sellers with board prices. Each dish maps to FNRI nutrients.</p>
+        </div>
+        <figure class="step-media" style="margin:0">
+          <img src="~/assets/img/dishes/sinigang-baboy.jpg" alt="A bowl of sinigang na baboy with vegetables" loading="lazy">
+          <figcaption>Thursday sinigang. Nutrients from FNRI tables.</figcaption>
+        </figure>
+      </div>
+
+      <div class="step">
+        <div class="step-text">
+          <span class="step-kicker">Step 3 of 4</span>
+          <h3>The solver picks the cheapest mix</h3>
+          <p>It ranks mixes by cost per gram of protein inside your calorie band.</p>
+        </div>
+        <div class="step-media">
+          <!-- animated live demo is parked commented out below until the
+               professor wants it back. the static one carries the same
+               rows with no motion. app.js stays inert either way, it
+               waits on solrows which the static one does not carry. -->
+          <!--
+          <div class="solver">
+            <div class="solver-head">
+              <span>Live demo - lunch mixes under P50</span>
+              <button id="solReplay" class="replay" type="button">Replay demo</button>
+            </div>
+            <div class="sol-progress" aria-hidden="true"><i id="solProg" style="width:100%"></i></div>
+            <div id="solRows">
+              <div class="sol-row">
+                <div class="sol-top"><span>Chicken tinola</span><span class="tabular">P45 - 12g protein</span></div>
+                <div class="bar"><i class="g" style="width:100%"></i></div>
+                <div class="sol-rate tabular">P3.75 per 10g protein</div>
+              </div>
+              <div class="sol-row">
+                <div class="sol-top"><span>Ginisang gulay</span><span class="tabular">P25 - 11g protein</span></div>
+                <div class="bar"><i class="g" style="width:61%"></i></div>
+                <div class="sol-rate tabular">P2.27 per 10g protein</div>
+              </div>
+              <div class="sol-row">
+                <div class="sol-top"><span>Beef pares</span><span class="tabular">P40 - 15g protein</span></div>
+                <div class="bar"><i class="g" style="width:67%"></i></div>
+                <div class="sol-rate tabular">P2.67 per 10g protein</div>
+              </div>
+              <div class="sol-row win">
+                <div class="sol-top"><span>Ginisang monggo <span class="win-tag">LOWEST COST</span></span><span class="tabular">P35 - 20g protein</span></div>
+                <div class="bar"><i class="g" style="width:47%"></i></div>
+                <div class="sol-rate tabular">P1.75 per 10g protein</div>
+              </div>
+            </div>
+            <p id="solStatus" class="solver-status" aria-live="polite">Ginisang monggo wins at P1.75 per 10g protein. Lunch locked.</p>
+          </div>
+          -->
+          <div class="solver solver-plain">
+            <div class="solver-head">
+              <span>Lunch mixes under P50, ranked by protein per peso</span>
+            </div>
+            <ul class="plain-rows">
+              <li><span>Chicken tinola</span><span class="tabular">P45 &middot; P3.75 per 10g protein</span></li>
+              <li><span>Ginisang gulay</span><span class="tabular">P25 &middot; P2.27 per 10g protein</span></li>
+              <li><span>Beef pares</span><span class="tabular">P40 &middot; P2.67 per 10g protein</span></li>
+              <li class="plain-win"><span>Ginisang monggo <span class="win-tag">LOWEST COST</span></span><span class="tabular">P35 &middot; P1.75 per 10g protein</span></li>
+            </ul>
+            <p class="plain-note">Monggo wins: the cheapest protein per peso, kept whole on the board.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="step flip">
+        <div class="step-text">
+          <span class="step-kicker">Step 4 of 4</span>
+          <h3>Swaps keep the food familiar</h3>
+            <p>Lighter rice, added gulay, grilled over fried. Weight and spending sit on one page.</p>
+        </div>
+        <figure class="step-media" style="margin:0">
+          <img src="~/assets/img/dishes/sinigang na hipon.webp" alt="A bowl of sinigang na hipon with vegetables" loading="lazy">
+          <figcaption>Sinigang na hipon. Lean protein on a carinderia budget.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- Diary: MFP style rows -->
+  <section id="diary" class="wrap section">
+    <h2>Thursday on P90.</h2>
+    <p class="standfirst">Meals match the board, one price per plate. Energy beside price.</p>
+
+    <div class="diary-grid">
+      <div>
+        <div class="diary">
+          <div class="diary-tabs" role="tablist" aria-label="Sample days">
+            <button class="day-tab" role="tab" aria-selected="true" data-day="0">Thu</button>
+            <button class="day-tab" role="tab" aria-selected="false" data-day="1">Fri</button>
+            <button class="day-tab" role="tab" aria-selected="false" data-day="2">Sat</button>
+          </div>
+          <div id="mealList"></div>
+          <div class="diary-foot flex flex-wrap items-center justify-between">
+            <span>Day total <b id="diaryTotal">P90 of P100</b></span>
+            <span class="muted tabular" id="diaryKcal">1,320 kcal</span>
+          </div>
+        </div>
+      </div>
+      <div class="side-stack">
+        <div class="swap">
+          <img src="~/assets/img/dishes/bistek tagalog.webp" alt="A plate of bistek tagalog with onions" loading="lazy">
+          <div class="swap-body">
+            <h3>The swap that saved P12</h3>
+            <p>A lighter rice at lunch, bistek held the protein. Same stall, 220 kcal lighter.</p>
+            <div class="meter">
+              <div class="top"><span>Budget used</span><span class="tabular">P90 of P100</span></div>
+              <div class="bar"><i class="g" style="width:90%"></i></div>
+            </div>
+            <div class="meter">
+              <div class="top"><span>Protein</span><span class="tabular">57g of 60g</span></div>
+              <div class="bar"><i class="y" style="width:95%"></i></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Budget -->
+  <section id="budget" class="wrap section">
+    <h2>Move the slider to your pesos per day.</h2>
+    <p class="standfirst">A rough split. The planner replaces it with exact dishes.</p>
+    <div class="budget-grid">
+      <div class="panel">
+        <h3>My daily budget</h3>
+        <div class="big-peso tabular" id="budgetVal">P120</div>
+          <input id="budgetRange" type="range" min="50" max="500" step="5" value="120" aria-describedby="budgetNote">
+        <div class="range-ends tabular"><span>P50</span><span>P500</span></div>
+        <p class="budget-note" id="budgetNote"></p>
+        <p class="fine">Bringing baon or eating at home? Mark those meals as packed and the planner fills the rest.</p>
+      </div>
+      <div class="panel">
+        <h3>Where the money goes at <span id="budgetVal2">P120</span></h3>
+        <div class="split-row">
+          <div class="top"><span>Breakfast</span><span class="tabular" id="bFast">P30</span></div>
+          <div class="bar"><i class="g" id="bFastBar" style="width:30%"></i></div>
+          <p id="bFastTip"></p>
+        </div>
+        <div class="split-row">
+          <div class="top"><span>Lunch</span><span class="tabular" id="bLunch">P40</span></div>
+          <div class="bar"><i class="g" id="bLunchBar" style="width:40%"></i></div>
+          <p id="bLunchTip"></p>
+        </div>
+        <div class="split-row">
+          <div class="top"><span>Dinner</span><span class="tabular" id="bDinner">P30</span></div>
+          <div class="bar"><i class="y" id="bDinnerBar" style="width:30%"></i></div>
+          <p id="bDinnerTip"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pilot -->
+  <section class="wrap section">
+    <div class="two-col">
+      <div>
+        <h3>Filipino standards, not guesses</h3>
+        <ul class="check-list">
+          <li><span class="tick" aria-hidden="true">✓</span><p><strong>RENI ranges</strong> <span class="muted">set calorie and macro limits.</span></p></li>
+          <li><span class="tick" aria-hidden="true">✓</span><p><strong>Pinggang Pinoy</strong> <span class="muted">sets the share of rice with ulam and gulay.</span></p></li>
+          <li><span class="tick" aria-hidden="true">✓</span><p><strong>Food Composition Tables</strong> <span class="muted">supply nutrients per 100g for local dishes.</span></p></li>
+        </ul>
+        <p class="fine">FNRI is a reference. The Clinic signs.</p>
+      </div>
+      <div id="pilot">
+        <h3>Tested where people eat</h3>
+        <ul class="check-list">
+          <li><span class="tick" aria-hidden="true">✓</span><p><strong>University Clinic</strong> <span class="muted">signs the permit and reviews outputs.</span></p></li>
+          <li><span class="tick" aria-hidden="true">✓</span><p><strong>Canteen</strong> <span class="muted">shares the public menu board and top sellers with prices.</span></p></li>
+          <li><span class="tick" aria-hidden="true">✓</span><p><strong>Validators</strong> <span class="muted">clinic staff check outputs before defense.</span></p></li>
+        </ul>
+        <p class="fine">City foods only. No province dishes.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq" class="wrap section">
+    <h2>Questions.</h2>
+    <div class="faq">
+      <details open>
+        <summary>Does it cover food from the province?<span class="plus" aria-hidden="true">+</span></summary>
+        <div class="answer">No. City foods across Metro Manila, like tapsilog, pares, and monggo.</div>
+      </details>
+      <details>
+        <summary>Where do prices come from?<span class="plus" aria-hidden="true">+</span></summary>
+        <div class="answer">The public menu board and top sellers. About 10 to 15 meals to start.</div>
+      </details>
+      <details>
+        <summary>Does it replace a dietitian?<span class="plus" aria-hidden="true">+</span></summary>
+        <div class="answer">No. Routine planning only. Medical cases stay with clinic staff.</div>
+      </details>
+      <details>
+        <summary>What if I bring baon or eat at home?<span class="plus" aria-hidden="true">+</span></summary>
+        <div class="answer">Mark those meals as packed. The planner fills the rest around them at zero added cost.</div>
+      </details>
+    </div>
+  </section>
+
+  <!-- Final CTA -->
+  <section class="wrap section">
+    <div class="cta"> 
+      <img src="~/assets/img/dishes/adobo.jpg" alt="Chicken adobo with potatoes and rice" loading="lazy">
+      <div class="cta-body">  
+        <h2>Get a week that fits your budget.</h2>
+        <p class="standfirst">Share an email. We send a 7-day sample from current local prices.</p>
+        <form id="pilotForm" class="cta-form" action="#" method="post">
+          <label for="email" class="sr-only">Email address</label>
+          <input id="email" name="email" type="email" required placeholder="you@@example.com" autocomplete="email">
+          <button type="submit" class="btn btn-primary" style="white-space:nowrap">Request sample plan</button>
+        </form>
+        <p id="formMsg" class="form-msg" role="status"></p>
+        <p class="fine">No cost. One email, no list.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site">
+  <div class="wrap foot-grid">
+    <div>
+      <a class="brand" href="#top" aria-label="NutriTipid home">
+        <img src="~/assets/img/logo_tight.svg" alt="NutriTipid" class="brand-logo" width="543" height="493" loading="lazy">
+      </a>
+      <p>Budget constrained meal planning with linear programming for local Filipino diets.</p>
+      <p>Supports SDG 2, SDG 3, SDG 9, and SDG 12.</p>
+    </div>
+    <div>
+      <h4>Sections</h4> 
+      <a href="#miss">Why trackers miss</a>
+      <a href="#how">How plans are made</a>
+      <a href="#diary">Diary</a>
+      <a href="#budget">Budget</a>
+    </div>
+    <div>
+      <h4>Pilot</h4>
+      <a href="#pilot">University Clinic</a>
+      <a href="#faq">Questions</a>
+      <a href="#top">Back to top</a>
+    </div>
+    <div>
+      <h4>Legal</h4>
+      <a href="/terms">Terms of Service</a>
+      <a href="/privacy">Privacy Policy</a>
+      <a href="/privacy#bases">Data Privacy Act</a>
+    </div>
+  </div>
+  <div class="wrap foot-base">
+    <span>Capstone pilot. Menu prices change by shop and day.</span>
+    <span>Metro Manila city foods only.</span>
+  </div>
+</footer>
+@section Scripts {
+<script src="~/assets/js/app.js"></script>
+}

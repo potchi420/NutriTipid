@@ -1,0 +1,293 @@
+﻿@{
+    ViewData["Title"] = "Patient report - NutriTipid";
+    ViewData["Description"] = "Read-only weight and week report for clinic counseling.";
+    ViewData["BodyApp"] = "true";
+    ViewData["Nav"] = "/clinic";
+}
+@section Styles {
+<link rel="stylesheet" href="~/assets/css/auth.css">
+<link rel="stylesheet" href="~/assets/css/planner.css">
+<link rel="stylesheet" href="~/assets/css/clinic.css">
+}
+@await Html.PartialAsync("_ClinicHeader")
+
+<main class="clinic-wrap clinic-wide">
+  <a class="back-link" href="/clinic">&larr; Back to patients</a>
+
+  <div class="profile-head" id="patHead">
+    <span class="profile-avatar" id="patAvatar" aria-hidden="true">MS</span>
+    <div class="profile-id">
+      <strong id="patName">Maria Santos</strong>
+      <span id="patMeta">maria@@example.com &middot; Student &middot; Sharing consented</span>
+      <span class="share-pill is-hidden" id="patBmi"></span>
+    </div>
+    <span class="ro-text" style="margin-left:auto; align-self:center">Read-only access</span>
+  </div>
+
+  <div class="stat-grid" id="patStats">
+    <div class="panel stat">
+      <h2>Budget</h2>
+      <div class="stat-num tabular" id="stBudget">&mdash;</div>
+      <p class="stat-cap tabular" id="stBudgetCap"></p>
+    </div>
+    <div class="panel stat">
+      <h2>Calories</h2>
+      <div class="stat-num tabular" id="stCal">&mdash;</div>
+      <p class="stat-cap tabular" id="stCalCap"></p>
+    </div>
+    <div class="panel stat">
+      <h2>Plan</h2>
+      <div class="stat-num tabular" id="stPlan">&mdash;</div>
+      <p class="stat-cap tabular" id="stPlanCap"></p>
+    </div>
+    <div class="panel stat">
+      <h2>Weight</h2>
+      <div class="stat-num tabular" id="stWeight">&mdash;</div>
+      <p class="stat-cap tabular" id="stWeightCap"></p>
+    </div>
+  </div>
+
+  <div class="diary week-diary" style="margin: 20px 0 24px">
+    <div class="diary-tabs" role="tablist" aria-label="Week to review" id="weekTabs"></div>
+  </div>
+
+  <div class="report-grid" id="reportBody">
+    <div class="panel">
+      <h2>Weight trend</h2>
+      <svg id="trendChart" class="clinic-chart" viewBox="0 0 560 260" role="img" aria-label="Weight trend from logged weigh-ins"></svg>
+      <p class="report-note" id="weightDelta"></p>
+    </div>
+    <div class="panel">
+      <h2>Week summary</h2>
+      <div class="meter" style="margin-top:14px">
+        <div class="top"><span>Calories</span><span class="tabular" id="calCap"></span></div>
+        <div class="bar" style="margin-top:8px"><i class="y" id="calBar" style="width:0%"></i></div>
+      </div>
+      <div class="meter" style="margin-top:14px">
+        <div class="top"><span>Budget</span><span class="tabular" id="budCap"></span></div>
+        <div class="bar" style="margin-top:8px"><i class="g" id="budBar" style="width:0%"></i></div>
+      </div>
+      <div class="meter" style="margin-top:14px">
+        <div class="top"><span>Protein</span><span class="tabular" id="proCap"></span></div>
+        <div class="bar" style="margin-top:8px"><i class="g" id="proBar" style="width:0%"></i></div>
+      </div>
+      <p class="report-note" id="sumNote"></p>
+    </div>
+    <div class="panel">
+      <h2>Four weeks at a glance</h2>
+      <div id="fwList"></div>
+      <p class="report-note">Every logged week sits on the same budget and calories scale.</p>
+    </div>
+    <div class="panel" id="planPanel">
+      <h2>Their 7-day plan</h2>
+      <div id="planLines"></div>
+      <p class="report-note">Generated around their daily budget. Prices from the canteen board.</p>
+    </div>
+  </div>
+
+  <p class="form-note" id="viewNote" style="margin-top:14px">Read-only view. This visit is written to the access log.</p>
+</main>
+@section Scripts {
+<script src="~/assets/js/profile.js"></script>
+<script src="~/assets/js/clinic.js"></script>
+<script>
+/* Patient report prototype: read-only Module 6 view for the clinic. */
+(function () {
+  "use strict";
+  var id = new URLSearchParams(window.location.search).get("p") || "maria";
+  var p = NutriTipidClinic.find(id);
+  var head = document.getElementById("patHead");
+  var stats = document.getElementById("patStats");
+  var body = document.getElementById("reportBody");
+  var planPanel = document.getElementById("planPanel");
+  var viewNote = document.getElementById("viewNote");
+
+  if (!p || !p.consented) {
+    head.classList.add("is-hidden");
+    stats.classList.add("is-hidden");
+    body.classList.add("is-hidden");
+    planPanel.classList.add("is-hidden");
+    viewNote.textContent = p && !p.consented
+      ? p.name + " has not consented to clinic sharing. Ask them to switch sharing on in their profile."
+      : "No student record matches that link.";
+    viewNote.classList.add("is-error");
+    return;
+  }
+
+  /* Identity + the four number cards, all read from the one patient
+     record the lobby rows already use. */
+  document.getElementById("patAvatar").textContent = p.initials;
+  document.getElementById("patAvatar").style.background = p.color;
+  document.getElementById("patName").textContent = p.name;
+  document.getElementById("patMeta").textContent = p.email + " \u00B7 Student \u00B7 Sharing consented";
+  document.getElementById("stBudget").textContent = "P" + p.budget;
+  document.getElementById("stBudgetCap").textContent = "of P" + (p.budget * 7) + " for the whole week";
+  document.getElementById("stWeight").textContent = p.weight.length ? p.weight[p.weight.length - 1].kg.toFixed(1) + " kg" : "\u2014";
+  document.getElementById("stWeightCap").textContent = "logged across " + p.weight.length + " weigh-ins";
+  var pill = document.getElementById("patBmi");
+  if (p.bmi) {
+    pill.textContent = p.bmi.toFixed(1) + " \u00B7 " + p.bmiCat[0];
+    pill.classList.add(p.bmiCat[1]);
+    pill.classList.remove("is-hidden");
+  }
+
+  /* Week picker: review consistency across their logged weeks.
+     The weight chart above stays month-wide; meters and plan follow
+     the selected week. */
+  var weekTabs = document.getElementById("weekTabs");
+  var calCap = document.getElementById("calCap");
+  var calBar = document.getElementById("calBar");
+  var budCap = document.getElementById("budCap");
+  var budBar = document.getElementById("budBar");
+  var proCap = document.getElementById("proCap");
+  var proBar = document.getElementById("proBar");
+  var sumNote = document.getElementById("sumNote");
+  var weightDelta = document.getElementById("weightDelta");
+  var planLines = document.getElementById("planLines");
+  p.weeks.forEach(function (w, i) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "day-tab";
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", i === p.weeks.length - 1 ? "true" : "false");
+    b.textContent = w.label.replace("Week of ", "");
+    b.addEventListener("click", function () { renderWeek(i); });
+    weekTabs.appendChild(b);
+  });
+  /* every logged week lines up on one strip, the selected one goes
+     green. built once since the four weeks never change */
+  var fwList = document.getElementById("fwList");
+  p.weeks.forEach(function (w) {
+    var s = w.summary;
+    var row = document.createElement("div");
+    row.className = "fw-row";
+    var lab = document.createElement("span");
+    lab.className = "fw-label";
+    lab.textContent = w.label.replace("Week of ", "");
+    var bar = document.createElement("div");
+    bar.className = "bar";
+    var fill = document.createElement("i");
+    fill.className = s.budgetPct === 100 ? "g" : "y";
+    fill.style.width = Math.min(100, s.budgetPct) + "%";
+    bar.appendChild(fill);
+    var num = document.createElement("span");
+    num.className = "tabular";
+    num.textContent = s.budgetPct + "%";
+    row.appendChild(lab); row.appendChild(bar); row.appendChild(num);
+    fwList.appendChild(row);
+  });
+  function paintFw(cur) {
+    Array.prototype.forEach.call(fwList.children, function (r, j) {
+      r.classList.toggle("is-cur", j === cur);
+    });
+  }
+  function renderWeek(i) {
+    var w = p.weeks[i];
+    var s = w.summary;
+    document.getElementById("stCal").textContent = s.avgKcal.toLocaleString();
+    document.getElementById("stCalCap").textContent = "avg. kcal vs " + p.kcalTarget.toLocaleString() + " target";
+    document.getElementById("stPlan").textContent = s.withinBudget + " of " + s.n;
+    document.getElementById("stPlanCap").textContent = "days within the P" + p.budget + " budget";
+    calCap.textContent = s.avgKcal.toLocaleString() + " avg. vs " + p.kcalTarget.toLocaleString() + " target";
+    calBar.style.width = Math.min(100, s.kcalPct) + "%";
+    budCap.textContent = s.withinBudget + " of " + s.n + " days within P" + p.budget;
+    budBar.style.width = s.budgetPct + "%";
+    proCap.textContent = s.proteinHits + " of " + s.n + " days hit " + p.proteinGoal + "g \u00B7 avg " + s.avgProtein + "g";
+    proBar.style.width = s.proteinPct + "%";
+    sumNote.textContent = "P" + s.avgSpend + " per day avg. spend.";
+    weightDelta.textContent = (p.weightDelta < 0 ? "Down " + Math.abs(p.weightDelta) : p.weightDelta > 0 ? "Up " + p.weightDelta : "Level") + " kg across " + p.weight.length + " weigh-ins.";
+    planLines.innerHTML = "";
+    w.plan.forEach(function (day) {
+      var row = document.createElement("div");
+      row.className = "plan-line";
+      var leftWrap = document.createElement("span");
+      leftWrap.className = "who";
+      var strong = document.createElement("strong");
+      strong.textContent = day.day;
+      var dishes = document.createElement("span");
+      dishes.className = "dishes";
+      dishes.textContent = day.dishes.join(" \u00B7 ");
+      leftWrap.appendChild(strong);
+      leftWrap.appendChild(dishes);
+      if (day.total > p.budget) {
+        var over = document.createElement("span");
+        over.className = "over";
+        over.textContent = "P" + (day.total - p.budget) + " over";
+        leftWrap.appendChild(over);
+      }
+      var right = document.createElement("b");
+      right.textContent = "P" + day.total;
+      row.appendChild(leftWrap); row.appendChild(right);
+      planLines.appendChild(row);
+    });
+    Array.prototype.forEach.call(weekTabs.children, function (tb, j) {
+      tb.setAttribute("aria-selected", String(j === i));
+    });
+    paintFw(i);
+  }
+  renderWeek(p.weeks.length - 1);
+
+  /* Weight chart: same density rules as the tracker view. */
+  var svg = document.getElementById("trendChart");
+  var NS = "http://www.w3.org/2000/svg";
+  function el(name, attrs, text) {
+    var node = document.createElementNS(NS, name);
+    for (var k in attrs) node.setAttribute(k, attrs[k]);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function renderTrend() {
+    if (!p.weight.length) return;
+    svg.innerHTML = "";
+    var narrow = window.innerWidth < 640;
+    var W = 560, H = 260, L = 56, R = 18, T = 18, B = 44;
+    var vals = p.weight.map(function (w) { return w.kg; });
+    var lo = Math.floor(Math.min.apply(null, vals)) - 1;
+    var hi = Math.ceil(Math.max.apply(null, vals)) + 1;
+    var gridCount = narrow ? 2 : 4;
+    var tickFs = narrow ? 21 : 11;
+    var dotR = narrow ? 6.5 : 5;
+    var n = p.weight.length;
+    function x(i) { return L + (n === 1 ? (W - L - R) / 2 : (W - L - R) * i / (n - 1)); }
+    function y(k) { return T + (H - T - B) * (1 - (k - lo) / (hi - lo)); }
+    var gvCount = gridCount + 1;
+    for (var g = 0; g < gvCount; g++) {
+      var kv = lo + (hi - lo) * g / (gvCount - 1);
+      var gy = y(kv);
+      svg.appendChild(el("line", { x1: L, y1: gy, x2: W - R, y2: gy, class: "grid-line" }));
+      svg.appendChild(el("text", { x: L - 8, y: gy + 4, "text-anchor": "end", "font-size": tickFs, class: "tick" }, kv.toFixed(0)));
+    }
+    var d = "";
+    p.weight.forEach(function (w, i) { d += (i ? "L" : "M") + x(i).toFixed(1) + " " + y(w.kg).toFixed(1) + " "; });
+    svg.appendChild(el("path", { d: d, class: "trend-line" }));
+    p.weight.forEach(function (w, i) {
+      var showLabel = narrow ? (i === 0 || i === n - 1) : true;
+      var dot = el("circle", { cx: x(i), cy: y(w.kg), r: dotR, class: "pt" });
+      var title = el("title");
+      title.textContent = w.label + " \u00B7 " + w.kg.toFixed(1) + " kg";
+      dot.appendChild(title);
+      svg.appendChild(dot);
+      if (showLabel) {
+        svg.appendChild(el("text", { x: x(i), y: H - 12, "text-anchor": "middle", "font-size": tickFs, class: "tick" }, w.label));
+      }
+    });
+  }
+  var tick = false;
+  window.addEventListener("resize", function () {
+    if (tick) return;
+    tick = true;
+    requestAnimationFrame(function () { tick = false; renderTrend(); });
+  });
+  renderTrend();
+
+  /* Audit: every view writes AccessLog. */
+  NutriTipidClinic.logView(p);
+  var stamp = NutriTipidClinic.recentLog()[0];
+  if (stamp) {
+    viewNote.textContent = "Read-only view. This visit was logged " + stamp.at +
+      " \u00B7 " + NutriTipidClinic.viewerName();
+  }
+})();
+</script>
+<script src="~/assets/js/theme.js"></script>
+}

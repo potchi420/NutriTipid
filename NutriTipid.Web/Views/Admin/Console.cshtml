@@ -1,0 +1,481 @@
+﻿@{
+    ViewData["Title"] = "Console - NutriTipid";
+    ViewData["Description"] = "Admin workspace: accounts, deactivation, and audit trails.";
+    ViewData["BodyApp"] = "true";
+    ViewData["Nav"] = "/admin/console";
+}
+@section Styles {
+<link rel="stylesheet" href="~/assets/css/auth.css">
+<link rel="stylesheet" href="~/assets/css/admin.css">
+}
+@await Html.PartialAsync("_AdminHeader")
+
+<main class="admin-wrap admin-wide">
+  <div class="admin-top">
+    <div>
+      <h1>Console.</h1>
+      <p class="auth-sub">Accounts, deactivation, and the audit trails.</p>
+    </div>
+    <div class="board-search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="userSearch" class="auth-input" type="search" placeholder="Search users" aria-label="Search users by name, email, or role">
+    </div>
+  </div>
+
+  <div class="board-toolbar">
+    <span class="count-line" id="userCount" role="status"></span>
+    <p class="diary-note">Deactivated accounts lose access the next time they sign in.</p>
+  </div>
+
+  <div class="board-cols">
+    <div class="board-main">
+      <div class="diary admin-list" id="userList"></div>
+    </div>
+    <aside class="board-rail">
+      <section class="panel admin-sec">
+        <div class="panel-head">
+          <h2>Price history</h2>
+          <span class="count-line" id="historyTally"></span>
+        </div>
+        <div id="historyList"></div>
+        <p class="report-note">Append-only. Price trails never rewind.</p>
+      </section>
+      <section class="panel admin-sec">
+        <div class="panel-head">
+          <h2>Access log</h2>
+          <span class="count-line" id="accessTally"></span>
+        </div>
+        <div id="accessList"></div>
+        <p class="report-note">Read-only. Clinic views never edit.</p>
+      </section>
+    </aside>
+  </div>
+  <div class="pager" id="userPager"></div>
+</main>
+
+<div class="sheet-scrim" id="userScrim"></div>
+<section class="sheet" id="userSheet" role="dialog" aria-modal="true" aria-labelledby="userTitle">
+  <div class="sheet-head">
+    <h2 id="userTitle">Edit account</h2>
+    <button type="button" class="sheet-close" id="userClose" aria-label="Close dialog">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="profile-view" id="userIdentity"></div>
+  <label class="auth-label" for="userRole">Role</label>
+  <select id="userRole" class="auth-input">
+    <option value="Student">Student</option>
+    <option value="Clinic viewer">Clinic viewer</option>
+    <option value="Admin">Admin</option>
+  </select>
+  <p class="sheet-note">Role changes take effect the next time the account signs in.</p>
+  <p class="sheet-note">Name and email belong to the account holder. Admins can change the role only.</p>
+  <div class="profile-view" id="profileView"></div>
+  <p class="sheet-note" id="userErr"></p>
+  <div class="sheet-foot">
+    <button type="button" class="btn btn-danger" id="userDelete">Delete account</button>
+    <button type="button" class="btn btn-primary auth-submit" id="userSave">Save changes</button>
+  </div>
+</section>
+
+<div class="sheet-scrim" id="delScrim"></div>
+<section class="sheet" id="delSheet" role="dialog" aria-modal="true" aria-labelledby="delTitle">
+  <div class="sheet-head">
+    <h2 id="delTitle">Delete account</h2>
+    <button type="button" class="sheet-close" id="delClose" aria-label="Close dialog">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <p class="sheet-note" id="delText"></p>
+  <div class="sheet-foot">
+    <button type="button" class="ghost-btn" id="delNo">Keep account</button>
+    <button type="button" class="btn btn-danger" id="delYes">Delete permanently</button>
+  </div>
+</section>
+@section Scripts {
+<script src="~/assets/js/clinic.js"></script>
+<script src="~/assets/js/board.js"></script>
+<script>
+/* Admin console prototype: accounts with soft deactivation plus the
+   read-only audit trails, one workspace like the paper's admin port. */
+(function () {
+  "use strict";
+  var B = window.NutriTipidBoard;
+  var C = window.NutriTipidClinic;
+  var ADMIN = "admin@@example.com";
+  var FALLBACK = ["#8A6D1B", "#3E8E7E", "#7A4A21", "#4C7A45", "#2E7D5B", "#A34A24"];
+  var PAGE = 8;
+  var state = { q: "", page: 1 };
+
+  var USERS = [
+    { name: "Maria Santos", email: "maria@@example.com", role: "Student" },
+    { name: "Juan Dela Cruz", email: "juan@@example.com", role: "Student" },
+    { name: "Andrea Lim", email: "andrea@@example.com", role: "Student" },
+    { name: "Carla Mendez", email: "carla@@example.com", role: "Student" },
+    { name: "Bea Torres", email: "bea@@example.com", role: "Student" },
+    { name: "Nico Reyes", email: "nico@@example.com", role: "Student" },
+    { name: "Liza Santos", email: "liza@@example.com", role: "Student" },
+    { name: "Marco Reyes", email: "marco@@example.com", role: "Student" },
+    { name: "University Clinic", email: "clinic@@example.com", role: "Clinic viewer" },
+    { name: "Administrator", email: ADMIN, role: "Admin" }
+  ];
+  var userListEl = document.getElementById("userList");
+  var userCountEl = document.getElementById("userCount");
+  var userSearchEl = document.getElementById("userSearch");
+  var userPagerEl = document.getElementById("userPager");
+
+  function accountList() {
+    var meta = editMeta();
+    var deleted = buried();
+    var base = USERS.slice();
+    var acc = null;
+    try { acc = JSON.parse(localStorage.getItem("nutritipid-account") || "null"); } catch (e) {}
+    if (acc && acc.email && !USERS.some(function (u) { return u.email === acc.email; })) {
+      base.push({ name: acc.name || "Member", email: acc.email, role: acc.role === "clinic" ? "Clinic viewer" : "Student" });
+    }
+    var out = [];
+    base.forEach(function (u) {
+      /* deleted accounts drop off the roster entirely */
+      if (deleted.indexOf(u.email) >= 0) return;
+      /* edits ride an overlay keyed by the original email, so a renamed
+         account keeps its deactivate flag and history entries just like
+         the dish records do */
+      var m = meta[u.email] || {};
+      out.push({ key: u.email, name: u.name, email: u.email, role: m.role || u.role });
+    });
+    return out;
+  }
+
+  function readJson(key, fallback) {
+    try {
+      var v = JSON.parse(localStorage.getItem(key) || "null");
+      if (v !== null && typeof v === "object") return v;
+    } catch (e) {}
+    return fallback;
+  }
+  /* account edits ride the same overlay idea as the dish records:
+     keyed by the original email so renames never detach the flags
+     and history rows */
+  function editMeta() { return readJson("nutritipid-usermeta", {}); }
+  function buried() {
+    var d = readJson("nutritipid-deleted", []);
+    return Array.isArray(d) ? d : [];
+  }
+  function buryStore(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+  }
+
+  function matches(u) {
+    if (!state.q) return true;
+    var hay = (u.name + " " + u.email + " " + u.role).toLowerCase();
+    return hay.indexOf(state.q.toLowerCase()) >= 0;
+  }
+
+  function renderPager(pages) {
+    userPagerEl.innerHTML = "";
+    if (pages <= 1) return;
+    var prev = document.createElement("button");
+    prev.type = "button";
+    prev.className = "pager-btn";
+    prev.textContent = "\u2039";
+    prev.setAttribute("aria-label", "Previous page");
+    prev.disabled = state.page <= 1;
+    prev.addEventListener("click", function () { state.page--; renderUsers(); });
+    var next = document.createElement("button");
+    next.type = "button";
+    next.className = "pager-btn";
+    next.textContent = "\u203A";
+    next.setAttribute("aria-label", "Next page");
+    next.disabled = state.page >= pages;
+    next.addEventListener("click", function () { state.page++; renderUsers(); });
+    var lab = document.createElement("span");
+    lab.className = "tabular";
+    lab.textContent = "Page " + state.page + " of " + pages;
+    userPagerEl.appendChild(prev); userPagerEl.appendChild(lab); userPagerEl.appendChild(next);
+  }
+
+  /* blank rows pad short pages, so the roster box holds one height and
+     the records rail never reacts to a thin page */
+  function blankRow() {
+    var div = document.createElement("div");
+    div.className = "meal is-blank";
+    div.setAttribute("aria-hidden", "true");
+    var av = document.createElement("span");
+    av.className = "admin-av is-ghost";
+    div.appendChild(av);
+    return div;
+  }
+
+  function renderUsers() {
+    var off = B.deactivated();
+    var acc = null;
+    try { acc = JSON.parse(localStorage.getItem("nutritipid-account") || "null"); } catch (e) {}
+    var all = accountList();
+    var pool = all.filter(matches);
+    var pages = Math.max(1, Math.ceil(pool.length / PAGE));
+    if (state.page > pages) state.page = pages;
+    userListEl.innerHTML = "";
+    if (!pool.length) {
+      var none = document.createElement("p");
+      none.className = "report-note";
+      none.textContent = "No accounts match \u201C" + state.q + "\u201D.";
+      userListEl.appendChild(none);
+      userCountEl.textContent = "0 of " + all.length + " accounts match.";
+      userPagerEl.innerHTML = "";
+      return;
+    }
+    pool.slice((state.page - 1) * PAGE, state.page * PAGE).forEach(function (u) {
+      var active = off.indexOf(u.key) < 0;
+      var self = !!(acc && acc.email === u.key && acc.role === "admin");
+      var row = document.createElement("div");
+      row.className = "meal is-user" + (active ? "" : " is-off");
+      var code = 0;
+      for (var i = 0; i < u.email.length; i++) code = (code + u.email.charCodeAt(i)) % FALLBACK.length;
+      var av = document.createElement("span");
+      av.className = "admin-av";
+      av.style.background = FALLBACK[code];
+      av.textContent = u.name.charAt(0).toUpperCase();
+      var who = document.createElement("div");
+      who.className = "who";
+      var strong = document.createElement("strong");
+      strong.textContent = u.name;
+      who.appendChild(strong);
+      var meta = document.createElement("span");
+      meta.textContent = u.email + " \u00B7 Member since Sep 2026";
+      who.appendChild(meta);
+      var pill = document.createElement("span");
+      pill.className = "board-pill" + (u.role === "Student" ? " is-on" : "");
+      pill.textContent = u.role;
+      who.appendChild(pill);
+      var nums = document.createElement("div");
+      nums.className = "nums";
+      var editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "ghost-btn";
+      editBtn.textContent = "Edit";
+      editBtn.setAttribute("aria-label", "Edit " + u.name);
+      if (self) editBtn.disabled = true;
+      editBtn.addEventListener("click", function () { openEdit(u); });
+      var stateBtn = document.createElement("button");
+      stateBtn.type = "button";
+      stateBtn.className = "sheet-btn";
+      stateBtn.textContent = active ? "Deactivate" : "Activate";
+      stateBtn.setAttribute("aria-label", (active ? "Deactivate " : "Activate ") + u.name);
+      if (self) stateBtn.disabled = true;
+      stateBtn.addEventListener("click", function () {
+        B.toggleDeactivated(u.key);
+        renderUsers();
+      });
+      nums.appendChild(editBtn); nums.appendChild(stateBtn);
+      row.appendChild(av); row.appendChild(who); row.appendChild(nums);
+      userListEl.appendChild(row);
+    });
+    while (userListEl.children.length < PAGE) userListEl.appendChild(blankRow());
+    if (state.q) {
+      userCountEl.textContent = pool.length + " of " + all.length + " accounts match.";
+    } else {
+      var activeCount = all.filter(function (u) { return off.indexOf(u.email) < 0; }).length;
+      userCountEl.textContent = all.length + " accounts \u00B7 " + activeCount + " active.";
+    }
+    renderPager(pages);
+  }
+
+  userSearchEl.addEventListener("input", function () {
+    state.q = userSearchEl.value.trim();
+    state.page = 1;
+    renderUsers();
+  });
+  renderUsers();
+
+  /* Price history: the full trail, newest first. */
+  function renderHistory() {
+    var box = document.getElementById("historyList");
+    var tally = document.getElementById("historyTally");
+    box.innerHTML = "";
+    var h = window.NutriTipidBoard.history();
+    if (!h.length) {
+      var none = document.createElement("p");
+      none.className = "report-note";
+      none.textContent = "No price changes yet.";
+      box.appendChild(none);
+      tally.textContent = "Nothing on record yet.";
+      return;
+    }
+    h.forEach(function (en) {
+      var line = document.createElement("div");
+      line.className = "log-line";
+      var left = document.createElement("span");
+      left.textContent = en.food + " \u00B7 P" + (en.old === null ? "\u2014" : en.old) + " \u2192 P" + en.new + " \u00B7 by " + en.by;
+      var right = document.createElement("span");
+      right.className = "tabular";
+      right.textContent = en.at;
+      line.appendChild(left); line.appendChild(right);
+      box.appendChild(line);
+    });
+    tally.textContent = h.length + " on record.";
+  }
+  renderHistory();
+
+  /* Access log: the clinic's views, audited here. */
+  function renderAccess() {
+    var box = document.getElementById("accessList");
+    var tally = document.getElementById("accessTally");
+    box.innerHTML = "";
+    var recent = C ? C.recentLog() : [];
+    if (!recent.length) {
+      var none = document.createElement("p");
+      none.className = "report-note";
+      none.textContent = "No clinic views logged yet.";
+      box.appendChild(none);
+      tally.textContent = "No views logged yet.";
+      return;
+    }
+    recent.forEach(function (en) {
+      var line = document.createElement("div");
+      line.className = "log-line";
+      var left = document.createElement("span");
+      left.textContent = en.patient + " \u00B7 " + en.action + " \u00B7 by " + en.viewer;
+      var right = document.createElement("span");
+      right.className = "tabular";
+      right.textContent = en.at;
+      line.appendChild(left); line.appendChild(right);
+      box.appendChild(line);
+    });
+    tally.textContent = recent.length + " on record.";
+  }
+  renderAccess();
+
+  /* the edit and delete modals run on the shared sheet chrome */
+  var userSheet = document.getElementById("userSheet");
+  var userScrim = document.getElementById("userScrim");
+  var delSheet = document.getElementById("delSheet");
+  var delScrim = document.getElementById("delScrim");
+  var userIdentity = document.getElementById("userIdentity");
+  var userRole = document.getElementById("userRole");
+  var userErr = document.getElementById("userErr");
+  var userTitle = document.getElementById("userTitle");
+  var editKey = null;
+  var lastFocus = null;
+
+  function show(sheet, scrim) {
+    sheet.classList.add("is-open");
+    scrim.classList.add("is-open");
+  }
+  function hide(sheet, scrim) {
+    sheet.classList.remove("is-open");
+    scrim.classList.remove("is-open");
+  }
+  function openEdit(u) {
+    editKey = u.key;
+    userTitle.textContent = "Edit account";
+    renderIdentity(u);
+    userRole.value = u.role;
+    renderProfileView(u);
+    userErr.textContent = "";
+    lastFocus = document.activeElement;
+    show(userSheet, userScrim);
+    userRole.focus();
+  }
+
+  function renderIdentity(u) {
+    userIdentity.innerHTML = "";
+    [["Full name", u.name], ["Email", u.email]].forEach(function (l) {
+      var line = document.createElement("div");
+      line.className = "log-line";
+      var lab = document.createElement("span");
+      lab.textContent = l[0];
+      var val = document.createElement("span");
+      val.className = "tabular";
+      val.textContent = l[1];
+      line.appendChild(lab); line.appendChild(val);
+      userIdentity.appendChild(line);
+    });
+  }
+
+  /* the profile record rides the sheet read-only: the admin edits the
+     account while body data stays in the user's hands */
+  function renderProfileView(u) {
+    var box = document.getElementById("profileView");
+    box.innerHTML = "";
+    var lines = [];
+    var p = (window.NutriTipidClinic ? NutriTipidClinic.patients() : []).filter(function (v) {
+      return v.email === u.key || v.email === u.email;
+    })[0];
+    if (!p) {
+      var none = document.createElement("p");
+      none.className = "report-note";
+      none.textContent = "No profile record on file.";
+      box.appendChild(none);
+      return;
+    }
+    lines.push(["Daily budget", "P" + p.budget + " a day"]);
+    if (p.weight && p.weight.length) {
+      lines.push(["Latest weight", p.weight[p.weight.length - 1].kg.toFixed(1) + " kg"]);
+    }
+    if (p.bmi) {
+      lines.push(["BMI", p.bmi.toFixed(1) + " \u00B7 " + p.bmiCat[0]]);
+    }
+    if (p.kcalTarget) {
+      lines.push(["Calorie target", p.kcalTarget.toLocaleString() + " kcal"]);
+    }
+    lines.push(["Clinic sharing", p.consented ? "Consented" : "Not sharing"]);
+    var title = document.createElement("p");
+    title.className = "profile-view-title";
+    title.textContent = "Profile record, read-only";
+    box.appendChild(title);
+    lines.forEach(function (l) {
+      var line = document.createElement("div");
+      line.className = "log-line";
+      var lab = document.createElement("span");
+      lab.textContent = l[0];
+      var val = document.createElement("span");
+      val.className = "tabular";
+      val.textContent = l[1];
+      line.appendChild(lab); line.appendChild(val);
+      box.appendChild(line);
+    });
+  }
+  function closeEdit() {
+    hide(userSheet, userScrim);
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+    lastFocus = null;
+  }
+  document.getElementById("userClose").addEventListener("click", closeEdit);
+  userScrim.addEventListener("click", closeEdit);
+  document.getElementById("userSave").addEventListener("click", function () {
+    var meta = editMeta();
+    meta[editKey] = { role: userRole.value };
+    buryStore("nutritipid-usermeta", meta);
+    closeEdit();
+    renderUsers();
+  });
+  document.getElementById("userDelete").addEventListener("click", function () {
+    var u = accountList().filter(function (a) { return a.key === editKey; })[0];
+    if (!u) { closeEdit(); return; }
+    document.getElementById("delText").textContent = "This removes " + u.name + " (" + u.email + ") from the roster. Their own saved data stays theirs.";
+    hide(userSheet, userScrim);
+    show(delSheet, delScrim);
+  });
+  function closeDelete() {
+    hide(delSheet, delScrim);
+  }
+  document.getElementById("delClose").addEventListener("click", closeDelete);
+  delScrim.addEventListener("click", closeDelete);
+  document.getElementById("delNo").addEventListener("click", closeDelete);
+  document.getElementById("delYes").addEventListener("click", function () {
+    var gone = buried();
+    if (gone.indexOf(editKey) < 0) gone.push(editKey);
+    buryStore("nutritipid-deleted", gone);
+    closeDelete();
+    renderUsers();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    if (userSheet.classList.contains("is-open")) closeEdit();
+    if (delSheet.classList.contains("is-open")) closeDelete();
+  });
+})();
+</script>
+@await Html.PartialAsync("_AdminTabBar")
+<script src="~/assets/js/theme.js"></script>
+}

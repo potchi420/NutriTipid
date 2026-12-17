@@ -1,0 +1,476 @@
+﻿@{
+    ViewData["Title"] = "Welcome - NutriTipid";
+    ViewData["Description"] = "First-run setup: how it works, then your profile, then your week.";
+}
+@section Styles {
+<link rel="stylesheet" href="~/assets/css/auth.css">
+<link rel="stylesheet" href="~/assets/css/planner.css">
+<link rel="stylesheet" href="~/assets/css/onboard.css">
+}
+<main class="onboard-wrap">
+  <h1>Welcome.</h1>
+  <p class="auth-sub">Three short steps and your first week is built.</p>
+
+  <div class="auth-card">
+    <div class="step-dots" aria-hidden="true">
+      <i id="dot1"></i><i id="dot2"></i><i id="dot3"></i>
+    </div>
+
+    <section id="ob1" aria-labelledby="ob1Title">
+      <h2 id="ob1Title" style="margin:0; font-size:22px; letter-spacing:-0.01em">How this works</h2>
+      <div class="explain-row" style="margin-top:10px"><b>1</b><span><strong>Tell us your numbers.</strong> Body metrics, a goal, and the pesos you can spend on food per day.</span></div>
+      <div class="explain-row"><b>2</b><span><strong>We build your week.</strong> Lunch, dinner, and a snack from nearby canteen meals, with price and nutrients on every dish. Breakfast stays packed from home.</span></div>
+      <div class="explain-row"><b>3</b><span><strong>Eat, log, weigh in.</strong> Adjust anything mid-week; the report shows how the week went.</span></div>
+      <div class="explain-row"><b>4</b><span><strong>About the deficit.</strong> Eat a few hundred kcal under what you burn. Weight moves slowly and rice stays on the menu.</span></div>
+      <p class="form-note" style="margin-top:12px">NutriTipid is a planning and counseling aid, not medical advice. Cases that need a doctor go to one.</p>
+      <div class="step-actions">
+        <button type="button" id="skipIntro" class="text-link" style="background:none;border:0;padding:0;font-weight:600;cursor:pointer">Skip the intro</button>
+        <button type="button" id="toStep2" class="btn btn-primary">Continue &rarr;</button>
+      </div>
+    </section>
+
+    <section id="ob2" class="is-hidden" aria-labelledby="ob2Title">
+      <h2 id="ob2Title" style="margin:0; font-size:22px; letter-spacing:-0.01em">Set your profile</h2>
+      <form id="onboardProfile" novalidate>
+        <div class="field-2" style="margin-top:14px">
+          <div>
+            <label class="auth-label" for="age">Age</label>
+            <input class="auth-input tabular" id="age" name="age" type="number" min="18" max="100" value="21" aria-describedby="ageMsg" required>
+            <p class="auth-msg is-error" id="ageMsg" role="alert" style="margin:6px 0 0; min-height:0; font-size:13px" hidden></p>
+          </div>
+          <div>
+            <label class="auth-label" for="sex">Sex</label>
+            <select class="auth-input" id="sex" name="sex">
+              <option value="F" selected>Female</option>
+              <option value="M">Male</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-2" style="margin-top:12px">
+          <div>
+            <label class="auth-label" for="weight">Weight</label>
+            <div class="unit-row">
+              <input class="auth-input" id="weight" name="weight" type="number" min="0" value="55" required>
+              <select class="auth-input" id="weightUnit" name="weightUnit" aria-label="Weight unit">
+                <option value="kg" selected>kg</option>
+                <option value="lb">lb</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="auth-label" for="height">Height</label>
+            <div class="unit-row">
+              <input class="auth-input" id="height" name="height" type="number" min="0" value="164" required>
+              <select class="auth-input" id="heightUnit" name="heightUnit" aria-label="Height unit">
+                <option value="cm" selected>cm</option>
+                <option value="ft">ft</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <label class="auth-label" for="activity" style="margin-top:12px">Weekly activity</label>
+        <select class="auth-input" id="activity" name="activity">
+          <option value="1.2">Sedentary (office job)</option>
+          <option value="1.375" selected>Light Exercise (1-2 days/week)</option>
+          <option value="1.55">Moderate Exercise (3-5 days/week)</option>
+          <option value="1.725">Heavy Exercise (6-7 days/week)</option>
+          <option value="1.9">Athlete (2x per day)</option>
+        </select>
+
+        <label class="auth-label" for="target" style="margin-top:12px">Target weight <span id="targetUnit">(kg)</span></label>
+        <div class="unit-row">
+          <button type="button" class="btn btn-sm step-btn" id="targetDown" aria-label="Lower target weight">&minus;</button>
+          <input class="auth-input tabular" id="target" name="target" type="number" step="0.1" min="0" inputmode="decimal" required>
+          <button type="button" class="btn btn-sm step-btn" id="targetUp" aria-label="Raise target weight">+</button>
+        </div>
+        <p class="form-note" id="goalLine" style="margin-top:8px"></p>
+        <p class="form-note" id="paceLine"></p>
+
+        <label class="auth-label" for="budget" style="margin-top:12px">Pesos per day</label>
+        <div class="big-peso tabular" id="budgetOut">P100</div>
+        <input id="budget" name="budget" type="range" min="50" max="500" step="5" value="100">
+        <div class="range-ends tabular"><span>P50</span><span>P500</span></div>
+
+        <span class="auth-label" style="display:block;margin-top:10px">Health conditions</span>
+        <div class="chip-row" id="conRow">
+          <button type="button" class="chip" data-val="Hypertension">Hypertension</button>
+          <button type="button" class="chip" data-val="Diabetes">Diabetes</button>
+          <button type="button" class="chip" data-val="Anemia">Anemia</button>
+          <button type="button" class="chip is-on" data-val="None">None</button>
+        </div>
+        <p class="form-note" id="refNote" role="status" hidden></p>
+
+        <span class="auth-label" style="display:block;margin-top:2px">Allergies</span>
+        <div class="chip-row" id="allRow">
+          <button type="button" class="chip" data-val="Shellfish">Shellfish</button>
+          <button type="button" class="chip" data-val="Fish">Fish</button>
+          <button type="button" class="chip" data-val="Egg">Egg</button>
+          <button type="button" class="chip" data-val="Milk">Milk</button>
+          <button type="button" class="chip" data-val="Peanut">Peanut</button>
+          <button type="button" class="chip" data-val="Wheat">Wheat</button>
+          <button type="button" class="chip" data-val="Soy">Soy</button>
+          <button type="button" class="chip is-on" data-val="None">None</button>
+        </div>
+        <p class="form-note">Patis counts as Fish. Toyo counts as Soy and Wheat. Bagoong alamang and oyster sauce count as Shellfish.</p>
+
+        <label class="agree-row" for="consentChk" style="margin-top:2px">
+          <input type="checkbox" id="consentChk" name="consentChk">
+          <span>University Clinic staff may view my progress read-only during counseling.</span>
+        </label>
+
+        <div class="step-actions">
+          <button type="button" id="backTo1" class="text-link" style="background:none;border:0;padding:0;font-weight:600;cursor:pointer">&larr; Back</button>
+          <button type="submit" class="btn btn-primary">Save and continue &rarr;</button>
+        </div>
+        <p class="auth-msg" id="onboardMsg" role="status"></p>
+      </form>
+    </section>
+
+    <section id="ob3" class="is-hidden" aria-labelledby="ob3Title">
+      <h2 id="ob3Title" style="margin:0; font-size:22px; letter-spacing:-0.01em">Your week is ready.</h2>
+      <p class="gate-line" id="gateLine">About 1,500 kcal a day target &middot; P100 daily budget &middot; 7 days planned.</p>
+      <p class="gate-line">Swipe the days. Tap any meal to swap it for a cheaper, protein-forward pick.</p>
+      <button type="button" id="toPlanner" class="btn btn-primary" style="margin-top:18px">Open my planner &rarr;</button>
+    </section>
+  </div>
+</main>
+@section Scripts {
+<script src="~/assets/js/profile.js"></script>
+<script src="~/assets/js/board.js"></script>
+<script>
+/* Onboarding prototype: mock only. Same storage shape as /profiler;
+   one source of truth for the profile record. */
+(function () {
+  "use strict";
+  var STEP_KEY = "nutritipid-onboard-step";
+  var dots = [document.getElementById("dot1"), document.getElementById("dot2"), document.getElementById("dot3")];
+  var secs = [document.getElementById("ob1"), document.getElementById("ob2"), document.getElementById("ob3")];
+
+  function readJson(key, fallback) {
+    try {
+      var v = JSON.parse(localStorage.getItem(key) || "null");
+      if (v && typeof v === "object") return v;
+    } catch (e) {}
+    return fallback;
+  }
+
+  function show(n) {
+    secs.forEach(function (s, i) { s.classList.toggle("is-hidden", i !== n - 1); });
+    dots.forEach(function (d, i) { d.classList.toggle("is-here", i === n - 1); });
+    try { sessionStorage.setItem(STEP_KEY, String(n)); } catch (e) {}
+  }
+  var start = 1;
+  try {
+    var sv = parseInt(sessionStorage.getItem(STEP_KEY) || "1", 10);
+    if (sv >= 1 && sv <= 3) start = sv;
+  } catch (e) {}
+  show(start);
+
+  document.getElementById("toStep2").addEventListener("click", function () { show(2); });
+  document.getElementById("skipIntro").addEventListener("click", function () { show(2); });
+  document.getElementById("backTo1").addEventListener("click", function () { show(1); });
+
+  /* Profile form, same fields and payload as the profiler page. */
+  var form = document.getElementById("onboardProfile");
+  var age = document.getElementById("age");
+  var sex = document.getElementById("sex");
+  var weight = document.getElementById("weight");
+  var weightUnit = document.getElementById("weightUnit");
+  var height = document.getElementById("height");
+  var heightUnit = document.getElementById("heightUnit");
+  var activity = document.getElementById("activity");
+  var budget = document.getElementById("budget");
+  var budgetOut = document.getElementById("budgetOut");
+  var msg = document.getElementById("onboardMsg");
+
+  var saved = readJson("nutritipid-profile", null);
+  if (saved) {
+    /* weight and height are saved in kg and cm, show them in the saved unit */
+    if (saved.weightUnit === "lb") weightUnit.value = "lb";
+    if (saved.heightUnit === "ft") heightUnit.value = "ft";
+    if (typeof saved.weight === "number") weight.value = saved.weightUnit === "lb" ? Math.round(saved.weight / 0.453592 * 10) / 10 : saved.weight;
+    if (typeof saved.height === "number") height.value = saved.heightUnit === "ft" ? Math.round(saved.height / 30.48 * 100) / 100 : saved.height;
+    if (typeof saved.age === "number") age.value = saved.age;
+    if (saved.sex) sex.value = saved.sex;
+    if (saved.activity) activity.value = saved.activity;
+    if (typeof saved.budget === "number") budget.value = saved.budget;
+  }
+  budgetOut.textContent = "P" + budget.value;
+
+  function chipsIn(rowId) {
+    var out = [];
+    Array.prototype.forEach.call(document.getElementById(rowId).children, function (b) {
+      if (b.classList.contains("is-on")) out.push(b.getAttribute("data-val"));
+    });
+    return out;
+  }
+  function chipsOut(rowId, list) {
+    Array.prototype.forEach.call(document.getElementById(rowId).children, function (b) {
+      b.classList.toggle("is-on", list.indexOf(b.getAttribute("data-val")) >= 0);
+    });
+  }
+  function chipWire(rowId) {
+    var row = document.getElementById(rowId);
+    row.addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest(".chip") : null;
+      if (!b || !row.contains(b)) return;
+      var val = b.getAttribute("data-val");
+      if (val === "None") {
+        chipsOut(rowId, ["None"]);
+      } else {
+        var cur = chipsIn(rowId).filter(function (v) { return v !== "None"; });
+        var i = cur.indexOf(val);
+        if (i >= 0) cur.splice(i, 1); else cur.push(val);
+        chipsOut(rowId, cur.length ? cur : ["None"]);
+      }
+    });
+  }
+  /* Allergen lookup grows with the admin board; new types join the
+     row before rehydration so saved selections still land. */
+  if (window.NutriTipidBoard) {
+    var allRow = document.getElementById("allRow");
+    var noneChip = allRow.querySelector('[data-val="None"]');
+    NutriTipidBoard.allergens().forEach(function (a) {
+      if (!allRow.querySelector('[data-val="' + a + '"]')) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "chip";
+        b.setAttribute("data-val", a);
+        b.textContent = a;
+        allRow.insertBefore(b, noneChip);
+      }
+    });
+  }
+  if (saved && Array.isArray(saved.conditions) && saved.conditions.length) chipsOut("conRow", saved.conditions);
+  if (saved && Array.isArray(saved.allergies) && saved.allergies.length) {
+    var savedAl = NutriTipid.normalizeAllergens(saved.allergies);
+    chipsOut("allRow", savedAl.length ? savedAl : ["None"]);
+  }
+  chipWire("conRow");
+  chipWire("allRow");
+  var consentChk = document.getElementById("consentChk");
+  if (saved && saved.consent) consentChk.checked = true;
+
+  /* Target weight: kg is the source of truth, the field shows the active
+     unit. Untouched = keeps following the suggested healthy weight. */
+  var LB = 0.453592;
+  var FT = 30.48;
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var tgt = document.getElementById("target");
+  var tgtUnit = document.getElementById("targetUnit");
+  var goalLine = document.getElementById("goalLine");
+  var tKg = NaN;
+  var touched = false;
+  var wU = weightUnit.value;
+  var hU = heightUnit.value;
+
+  function round1(n) { return Math.round(n * 10) / 10; }
+  function kgNow() { var w = Number(weight.value); return weightUnit.value === "lb" ? w * LB : w; }
+  function cmNow() { var h = Number(height.value); return heightUnit.value === "ft" ? h * FT : h; }
+  function bodyOk() {
+    var kg = kgNow();
+    var cm = cmNow();
+    var a = Number(age.value);
+    return kg >= 30 && kg <= 200 && cm >= 130 && cm <= 220 && a >= 18 && a <= 100;
+  }
+  function inUnit(kg) { return round1(weightUnit.value === "lb" ? kg / LB : kg); }
+  function wtText(kg) { return inUnit(kg).toFixed(1) + weightUnit.value; }
+  function showTarget() {
+    tgtUnit.textContent = "(" + weightUnit.value + ")";
+    tgt.value = isNaN(tKg) ? "" : inUnit(tKg).toFixed(1);
+  }
+  function setTarget(v) {
+    tKg = weightUnit.value === "lb" ? v * LB : v;
+  }
+  function syncTarget() {
+    if (!touched && bodyOk()) {
+      tKg = NutriTipid.suggestTarget(kgNow(), cmNow());
+      showTarget();
+    }
+  }
+  /* unit switch converts the numbers so 55 kg never turns into 55 lb */
+  function convUnits() {
+    if (weightUnit.value !== wU) {
+      var w = Number(weight.value);
+      if (w > 0) weight.value = round1(weightUnit.value === "lb" ? w / LB : w * LB);
+      wU = weightUnit.value;
+      showTarget();
+    }
+    if (heightUnit.value !== hU) {
+      var h = Number(height.value);
+      if (h > 0) height.value = heightUnit.value === "ft" ? Math.round(h / FT * 100) / 100 : Math.round(h * FT);
+      hU = heightUnit.value;
+    }
+  }
+  function stepTarget(d) {
+    var base = isNaN(tKg) ? kgNow() : tKg;
+    setTarget(round1(inUnit(base) + d));
+    touched = true;
+    showTarget();
+    upd();
+  }
+  function planNow() {
+    var kg = kgNow();
+    var tk = round1(tKg);
+    var src = {
+      age: Number(age.value), sex: sex.value, weight: kg, height: cmNow(),
+      activity: activity.value,
+      goal: isNaN(tKg) ? "hold" : NutriTipid.goalFromTarget(kg, tk),
+      targetKg: isNaN(tKg) ? undefined : tk
+    };
+    return { src: src, k: NutriTipid.kcalParts(src), rate: NutriTipid.planRate(src), eta: NutriTipid.planEta(src) };
+  }
+  function dateText(iso) {
+    var p = iso.split("-");
+    return MONTHS[Number(p[1]) - 1] + " " + Number(p[2]) + ", " + p[0];
+  }
+  function paceText(pl) {
+    if (isNaN(tKg)) return "Pick a target weight to see your pace.";
+    if (pl.src.goal === "hold") return "Holding steady.";
+    var perWeek = Math.abs(pl.rate) / (weightUnit.value === "lb" ? LB : 1);
+    var rateTxt = "about " + perWeek.toFixed(2) + " " + weightUnit.value + " a week";
+    if (!pl.eta) return rateTxt + ", no steady pace at these numbers.";
+    if (pl.eta.far) return rateTxt + ", more than a year to target.";
+    return rateTxt + ", target around " + dateText(pl.eta.date) + ".";
+  }
+  /* live goal and range line under the field */
+  function updGoal() {
+    if (!bodyOk()) {
+      goalLine.textContent = "Fill in your age, weight and height to see your healthy range.";
+      return;
+    }
+    var r = NutriTipid.healthyRange(cmNow());
+    var rng = "Healthy range for your height: " + inUnit(r.minKg).toFixed(1) + " to " + wtText(r.maxKg) + ".";
+    if (isNaN(tKg)) { goalLine.textContent = rng; return; }
+    var kg = kgNow();
+    var tk = round1(tKg);
+    var g = NutriTipid.goalFromTarget(kg, tk);
+    var lead = g === "hold" ? "Goal: hold weight." : "Goal: " + g + " " + wtText(Math.abs(tk - kg)) + ".";
+    goalLine.textContent = lead + " " + rng;
+  }
+
+  if (saved && typeof saved.targetKg === "number") { tKg = saved.targetKg; touched = true; }
+  showTarget();
+  syncTarget();
+
+  var paceLine = document.getElementById("paceLine");
+  /* referral note: shown whenever conditions or BMI suggest seeing the
+     clinic first, never blocks saving */
+  var refNote = document.getElementById("refNote");
+  function updRefNote() {
+    var msg = NutriTipid.referralText(bodyOk() ? { conditions: chipsIn("conRow"), weight: kgNow(), height: cmNow() }
+      : { conditions: chipsIn("conRow") });
+    refNote.textContent = msg;
+    refNote.hidden = !msg;
+  }
+  document.getElementById("conRow").addEventListener("click", updRefNote);
+  function upd() {
+    updRefNote();
+    updGoal();
+    budgetOut.textContent = "P" + budget.value;
+    paceLine.textContent = bodyOk() ? "Plan pace: " + paceText(planNow()) : "Fill in your body metrics to see your pace.";
+  }
+  [weight, height].forEach(function (el) {
+    el.addEventListener("input", function () { syncTarget(); upd(); });
+    el.addEventListener("change", function () { syncTarget(); upd(); });
+  });
+  [weightUnit, heightUnit].forEach(function (el) {
+    el.addEventListener("change", function () { convUnits(); syncTarget(); upd(); });
+  });
+  [age, sex, activity, budget].forEach(function (el) {
+    el.addEventListener("input", upd);
+    el.addEventListener("change", upd);
+  });
+  tgt.addEventListener("input", function () {
+    touched = tgt.value !== "";
+    if (touched && Number(tgt.value) > 0) setTarget(Number(tgt.value)); else tKg = NaN;
+    upd();
+  });
+  document.getElementById("targetDown").addEventListener("click", function () { stepTarget(-0.1); });
+  document.getElementById("targetUp").addEventListener("click", function () { stepTarget(0.1); });
+  upd();
+
+  /* adults only: the note stays next to the field, saved data is left as is */
+  var ageMsg = document.getElementById("ageMsg");
+  function checkAge() {
+    var a = Number(age.value);
+    var young = a > 0 && a < 18;
+    ageMsg.textContent = young ? "NutriTipid is for adults 18 and over." : "";
+    ageMsg.hidden = !young;
+  }
+  age.addEventListener("input", checkAge);
+  age.addEventListener("change", checkAge);
+  checkAge();
+
+  function fail(text, el) {
+    msg.classList.add("is-error");
+    msg.textContent = text;
+    if (el && el.focus) el.focus();
+  }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    msg.classList.remove("is-error");
+    var a = Number(age.value);
+    if (a > 0 && a < 18) {
+      checkAge();
+      fail("NutriTipid is for adults 18 and over.", age);
+      return;
+    }
+    if (!(a > 0) || a > 100) {
+      fail("Age looks off. Use 18 to 100.", age);
+      return;
+    }
+    var w = Number(weight.value);
+    var wUnit = weightUnit.value;
+    var kg = wUnit === "lb" ? w * 0.453592 : w;
+    if (!(w > 0) || (wUnit === "kg" ? (w < 30 || w > 200) : (w < 66 || w > 440))) {
+      fail(wUnit === "kg" ? "Weight looks off. Use 30 to 200 kg." : "Weight looks off. Use 66 to 440 lb.", weight);
+      return;
+    }
+    var h = Number(height.value);
+    var hUnit = heightUnit.value;
+    var cm = hUnit === "ft" ? h * 30.48 : h;
+    if (!(h > 0) || (hUnit === "cm" ? (h < 130 || h > 220) : (h < 3 || h > 8))) {
+      fail(hUnit === "cm" ? "Height looks off. Use 130 to 220 cm." : "Height looks off. Use 3 to 8 ft.", height);
+      return;
+    }
+    var rg = NutriTipid.healthyRange(cm);
+    var tk = round1(tKg);
+    if (isNaN(tKg)) {
+      fail("Pick a target weight.", tgt);
+      return;
+    }
+    if (tk < rg.minKg || tk > rg.maxKg) {
+      fail("Pick a target between " + inUnit(rg.minKg).toFixed(1) + " and " + wtText(rg.maxKg) + ", the healthy range for your height.", tgt);
+      return;
+    }
+    try {
+      localStorage.setItem("nutritipid-profile", JSON.stringify({
+        age: a, sex: sex.value,
+        weight: Math.round(kg * 10) / 10, weightUnit: wUnit,
+        height: Math.round(cm), heightUnit: hUnit,
+        activity: activity.value,
+        activityLabel: activity.options[activity.selectedIndex].text,
+        targetKg: tk, goal: NutriTipid.goalFromTarget(Math.round(kg * 10) / 10, tk), budget: Number(budget.value),
+        conditions: chipsIn("conRow"), allergies: chipsIn("allRow"),
+        consent: consentChk.checked
+      }));
+    } catch (err) {}
+    show(3);
+    var t = window.NutriTipid ? NutriTipid.kcalTarget() : 1500;
+    document.getElementById("gateLine").textContent = "About " + t.toLocaleString() + " kcal a day target \u00B7 P" + budget.value + " daily budget \u00B7 7 days planned.";
+    window.scrollTo(0, 0);
+  });
+
+  document.getElementById("toPlanner").addEventListener("click", function () {
+    try { sessionStorage.setItem("nutritipid-first-plan", "1"); } catch (e) {}
+    window.location.href = "/planner";
+  });
+})();
+</script>
+<script src="~/assets/js/theme.js"></script>
+<script src="~/assets/js/select.js"></script>
+}

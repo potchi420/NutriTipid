@@ -1,0 +1,26 @@
+﻿@{
+    var bodyClass = ViewData["BodyClass"] as string;
+    var bodyApp = ViewData["BodyApp"] as string;
+}
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@Html.Raw(ViewData["Title"])</title>
+<meta name="description" content="@Html.Raw(ViewData["Description"])">
+<link rel="icon" href="~/assets/img/logo_tight.svg" type="image/svg+xml">
+<link rel="preload" href="~/assets/fonts/inter-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+@if (ViewData["SkipTheme"] == null)
+{
+    <partial name="_ThemeInit" />
+}
+@await RenderSectionAsync("HeadScripts", required: false)
+<link rel="stylesheet" href="~/assets/css/styles.css">
+@await RenderSectionAsync("Styles", required: false)
+</head>
+<!body class="@bodyClass" data-app="@bodyApp">
+@RenderBody()
+@await RenderSectionAsync("Scripts", required: false)
+</!body>
+</html>

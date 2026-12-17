@@ -1,0 +1,245 @@
+﻿@{
+    ViewData["Title"] = "Clinic patients - NutriTipid";
+    ViewData["Description"] = "Read-only patient list for University Clinic counselors.";
+    ViewData["BodyApp"] = "true";
+    ViewData["Nav"] = "/clinic";
+}
+@section Styles {
+<link rel="stylesheet" href="~/assets/css/auth.css">
+<link rel="stylesheet" href="~/assets/css/clinic.css">
+}
+@await Html.PartialAsync("_ClinicHeader")
+
+<main class="clinic-wrap clinic-wide">
+  <div class="clinic-top">
+    <div>
+      <h1>Patients.</h1>
+      <p class="auth-sub">Students who consented to clinic monitoring.</p>
+    </div>
+    <input class="auth-input clinic-search" id="patientSearch" type="search" placeholder="Search a registered student" aria-label="Search a registered student">
+  </div>
+
+  <div class="stat-grid" id="clinicStats" hidden>
+    <div class="panel stat">
+      <h2>Sharing</h2>
+      <div class="stat-num" id="statSharing">&mdash;</div>
+      <p class="stat-cap" id="statSharingCap"></p>
+    </div>
+    <div class="panel stat">
+      <h2>Within budget</h2>
+      <div class="stat-num" id="statWithin">&mdash;</div>
+      <p class="stat-cap" id="statWithinCap"></p>
+    </div>
+    <div class="panel stat">
+      <h2>Healthy bmi</h2>
+      <div class="stat-num" id="statBmi">&mdash;</div>
+      <p class="stat-cap" id="statBmiCap"></p>
+    </div>
+    <div class="panel stat">
+      <h2>Avg budget</h2>
+      <div class="stat-num" id="statAvg">&mdash;</div>
+      <p class="stat-cap" id="statAvgCap"></p>
+    </div>
+  </div>
+
+  <p class="patient-count" id="patientCount">3 patients opted in to sharing.</p>
+
+  <div class="clinic-cols">
+    <div class="clinic-main">
+      <div class="diary" id="patientList"></div>
+    </div>
+    <aside class="clinic-rail">
+      <div class="panel">
+        <h2>Recent access log</h2>
+        <div id="logList"></div>
+        <p class="report-note">Every patient view is written here. Clinic accounts are read-only.</p>
+      </div>
+    </aside>
+  </div>
+  <div class="pager" id="pager"></div>
+</main>
+@section Scripts {
+<script src="~/assets/js/profile.js"></script>
+<script src="~/assets/js/clinic.js"></script>
+<script>
+/* Clinic lobby prototype: mock only. Consented patients only. */
+(function () {
+  "use strict";
+  var listEl = document.getElementById("patientList");
+  var countEl = document.getElementById("patientCount");
+  var searchEl = document.getElementById("patientSearch");
+  var logEl = document.getElementById("logList");
+  var pagerEl = document.getElementById("pager");
+  var patients = NutriTipidClinic.patients();
+  var page = 0;
+
+  /* the four cards above the roster count themselves from the same
+     patient mock, nothing extra to keep in step */
+  function renderStats() {
+    var grid = document.getElementById("clinicStats");
+    if (!grid) return;
+    var consented = patients.filter(function (p) { return p.consented; });
+    document.getElementById("statSharing").textContent = consented.length + " of " + patients.length;
+    document.getElementById("statSharingCap").textContent = "students consented to read-only sharing";
+    var within = consented.filter(function (p) { return p.summary && p.summary.budgetPct === 100; }).length;
+    document.getElementById("statWithin").textContent = within + " of " + consented.length;
+    document.getElementById("statWithinCap").textContent = "stayed in budget all 7 days last week";
+    var normal = consented.filter(function (p) { return p.bmiCat && p.bmiCat[1] === "is-ok"; }).length;
+    document.getElementById("statBmi").textContent = normal + " of " + consented.length;
+    document.getElementById("statBmiCap").textContent = "in the normal bmi range";
+    var avg = consented.length ? Math.round(consented.reduce(function (t, p) { return t + p.budget; }, 0) / consented.length) : 0;
+    document.getElementById("statAvg").textContent = "P" + avg;
+    document.getElementById("statAvgCap").textContent = "average pesos per day across consented";
+    grid.removeAttribute("hidden");
+  }
+  renderStats();
+
+  function row(p) {
+    if (!p.consented) {
+      var div = document.createElement("div");
+      div.className = "meal patient-row is-denied";
+      var av = document.createElement("span");
+      av.className = "clinic-avatar";
+      av.style.background = p.color;
+      av.textContent = p.initials;
+      av.setAttribute("aria-hidden", "true");
+      var who = document.createElement("div");
+      who.className = "who";
+      var strong = document.createElement("strong");
+      strong.textContent = p.name;
+      var note = document.createElement("span");
+      note.className = "denied-note";
+      note.textContent = "Consent to sharing not on record.";
+      who.appendChild(strong); who.appendChild(note);
+      var nums = document.createElement("div");
+      nums.className = "nums";
+      var pill = document.createElement("span");
+      pill.className = "share-pill is-denied";
+      pill.textContent = "Not sharing";
+      nums.appendChild(pill);
+      div.appendChild(av); div.appendChild(who); div.appendChild(nums);
+      return div;
+    }
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "meal patient-row";
+    btn.setAttribute("aria-label", "Open read-only report for " + p.name);
+    var s = p.summary || {};
+    var av2 = document.createElement("span");
+    av2.className = "clinic-avatar";
+    av2.style.background = p.color;
+    av2.textContent = p.initials;
+    av2.setAttribute("aria-hidden", "true");
+    var who2 = document.createElement("div");
+    who2.className = "who";
+    var strong2 = document.createElement("strong");
+    strong2.textContent = p.name;
+    var meta = document.createElement("span");
+    meta.textContent = p.email + " \u00B7 P" + p.budget + " a day";
+    who2.appendChild(strong2); who2.appendChild(meta);
+    if (p.bmi) {
+      var bmiChip = document.createElement("span");
+      bmiChip.className = "share-pill " + (p.bmiCat[1] || "");
+      bmiChip.textContent = p.bmi + " \u00B7 " + p.bmiCat[0];
+      who2.appendChild(bmiChip);
+    }
+    var nums2 = document.createElement("div");
+    nums2.className = "nums";
+    var kg = document.createElement("b");
+    kg.textContent = p.weight.length ? p.weight[p.weight.length - 1].kg.toFixed(1) + " kg" : "\u2014";
+    var cap = document.createElement("span");
+    cap.textContent = "Latest weight";
+    nums2.appendChild(kg); nums2.appendChild(cap);
+    btn.appendChild(av2); btn.appendChild(who2); btn.appendChild(nums2);
+    btn.addEventListener("click", function () {
+      window.location.href = "/clinic/patient?p=" + p.id;
+    });
+    return btn;
+  }
+
+  function render() {
+    var q = searchEl.value.trim().toLowerCase();
+    var list = patients.filter(function (p) {
+      return !q || p.name.toLowerCase().indexOf(q) >= 0 || p.email.toLowerCase().indexOf(q) >= 0;
+    });
+    var pageSize = window.innerWidth < 641 ? 5 : 6;
+    var pages = Math.max(1, Math.ceil(list.length / pageSize));
+    if (page > pages - 1) page = pages - 1;
+    listEl.innerHTML = "";
+    list.slice(page * pageSize, page * pageSize + pageSize).forEach(function (p) {
+      listEl.appendChild(row(p));
+    });
+    /* blank rows pad short pages, so the roster box holds one height
+       across pages and the log rail never gets a squeeze on page two */
+    while (list.length && listEl.children.length < pageSize) {
+      var blank = document.createElement("div");
+      blank.className = "meal patient-row is-blank";
+      blank.setAttribute("aria-hidden", "true");
+      var ghost = document.createElement("span");
+      ghost.className = "clinic-avatar is-ghost";
+      blank.appendChild(ghost);
+      listEl.appendChild(blank);
+    }
+    if (!list.length) {
+      var empty = document.createElement("p");
+      empty.className = "denied-note";
+      empty.style.padding = "16px 20px";
+      empty.textContent = "No students match that search.";
+      listEl.appendChild(empty);
+    }
+    var consentedCount = patients.filter(function (p) { return p.consented; }).length;
+    countEl.textContent = q
+      ? list.length + " match" + (list.length === 1 ? "" : "es") + " \u00B7 page " + (page + 1) + " of " + pages
+      : consentedCount + " patients opted in to sharing \u00B7 " + (patients.length - consentedCount) + " not sharing.";
+    pagerEl.innerHTML = "";
+    if (pages > 1) {
+      var prev = document.createElement("button");
+      prev.type = "button";
+      prev.className = "pager-btn";
+      prev.textContent = "\u2039";
+      prev.setAttribute("aria-label", "Previous page");
+      prev.disabled = page === 0;
+      prev.addEventListener("click", function () { page--; render(); });
+      var next = document.createElement("button");
+      next.type = "button";
+      next.className = "pager-btn";
+      next.textContent = "\u203A";
+      next.setAttribute("aria-label", "Next page");
+      next.disabled = page >= pages - 1;
+      next.addEventListener("click", function () { page++; render(); });
+      var lab = document.createElement("span");
+      lab.className = "tabular";
+      lab.textContent = "Page " + (page + 1) + " of " + pages;
+      pagerEl.appendChild(prev); pagerEl.appendChild(lab); pagerEl.appendChild(next);
+    }
+  }
+  searchEl.addEventListener("input", function () { page = 0; render(); });
+  render("");
+
+  function renderLog() {
+    logEl.innerHTML = "";
+    var recent = NutriTipidClinic.recentLog().slice(0, 30);
+    if (!recent.length) {
+      var none = document.createElement("p");
+      none.className = "denied-note";
+      none.textContent = "No views logged yet.";
+      logEl.appendChild(none);
+      return;
+    }
+    recent.forEach(function (en) {
+      var r = document.createElement("div");
+      r.className = "log-row";
+      var left = document.createElement("span");
+      left.textContent = en.patient + " \u00B7 " + en.action;
+      var right = document.createElement("span");
+      right.className = "tabular";
+      right.textContent = en.at;
+      r.appendChild(left); r.appendChild(right);
+      logEl.appendChild(r);
+    });
+  }
+  renderLog();
+})();
+</script>
+<script src="~/assets/js/theme.js"></script>
+}
