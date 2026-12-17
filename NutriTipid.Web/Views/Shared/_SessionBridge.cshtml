@@ -3,6 +3,7 @@
 @using Microsoft.EntityFrameworkCore
 @using NutriTipid.Web.Data
 @using NutriTipid.Web.Data.Entities
+@using NutriTipid.Web.Models
 @inject UserManager<AppUser> Users
 @inject AppDbContext Db
 @{
@@ -10,9 +11,11 @@
     // The server session is the gate. This only mirrors who is signed in into the key the page scripts read.
     // "null" = nobody signed in (drop stale keys), "undefined" = could not tell (touch nothing).
     var accountJson = "undefined";
+    var profileJson = "undefined";
     if (User.Identity?.IsAuthenticated != true)
     {
         accountJson = "null";
+        profileJson = "null";
     }
     else
     {
@@ -22,7 +25,15 @@
             if (me != null)
             {
                 var role = User.IsInRole(AppRoles.Admin) ? "admin" : (User.IsInRole(AppRoles.Clinic) ? "clinic" : "user");
-                var hasProfile = await Db.UserProfiles.AnyAsync(p => p.UserId == me.Id);
+                // The profile row (if any) in the same shape as GET /api/profile. "null" = none saved, so a stale local copy of another user is dropped.
+                var profileRow = await Db.UserProfiles
+                    .AsNoTracking()
+                    .Include(p => p.ActivityLevel)
+                    .Include(p => p.HealthConditions).ThenInclude(c => c.Condition)
+                    .Include(p => p.Allergies).ThenInclude(a => a.Allergy)
+                    .FirstOrDefaultAsync(p => p.UserId == me.Id);
+                var hasProfile = profileRow != null;
+                profileJson = profileRow != null ? JsonSerializer.Serialize(ProfileMapper.ToDto(profileRow)) : "null";
                 var mail = me.Email ?? me.UserName ?? string.Empty;
                 var local = mail.Split((char)64)[0];
                 var pretty = local.Length > 0
@@ -42,6 +53,7 @@
         catch (Exception)
         {
             accountJson = "undefined";
+            profileJson = "undefined";
         }
     }
 }
@@ -49,11 +61,14 @@
 /* Session bridge: mirrors the signed-in server account into localStorage "nutritipid-account". */
 (function () {
   var server = @Html.Raw(accountJson);
+  var serverProfile = @Html.Raw(profileJson);
   var KEY = "nutritipid-account";
+  var PKEY = "nutritipid-profile";
   try {
     if (server === undefined) return;
     if (server === null) {
       localStorage.removeItem(KEY);
+      localStorage.removeItem(PKEY);
       sessionStorage.removeItem("nutritipid-first-plan");
       sessionStorage.removeItem("nutritipid-onboard-step");
       return;
@@ -64,6 +79,22 @@
     if (!same) {
       sessionStorage.removeItem("nutritipid-first-plan");
       sessionStorage.removeItem("nutritipid-onboard-step");
+    }
+    /* Profile: the database copy wins, so every device sees the same numbers. Another user on this browser loses the old one. */
+    if (!same) localStorage.removeItem(PKEY);
+    if (serverProfile && typeof serverProfile === "object") {
+      var local = null;
+      try { local = JSON.parse(localStorage.getItem(PKEY) || "null"); } catch (e) {}
+      if (same && local && typeof local === "object") {
+        /* keep the unit the form was showing, and a goal switched on the progress page until the next save */
+        if (local.weightUnit === "lb") serverProfile.weightUnit = "lb";
+        if (local.heightUnit === "ft") serverProfile.heightUnit = "ft";
+        var sameBody = local.age === serverProfile.age && local.weight === serverProfile.weight &&
+          local.height === serverProfile.height && local.targetKg === serverProfile.targetKg &&
+          local.budget === serverProfile.budget && local.activity === serverProfile.activity;
+        if (sameBody && local.goal === "hold" && serverProfile.goal !== "hold") serverProfile.goal = "hold";
+      }
+      localStorage.setItem(PKEY, JSON.stringify(serverProfile));
     }
     localStorage.setItem(KEY, JSON.stringify({
       name: server.name,

@@ -98,6 +98,25 @@ Checks that every old page has an action, every view file exists, no `.html` lin
 resolves, lists every Razor `@`, and string-merges `_Layout` + view (+ partials) for each page and diffs it
 against the original page after whitespace normalisation and the link rewrites.
 
+## Profile and nutrition (step 3: moved to the server)
+
+- `Services/NutritionService.cs` (singleton, no database) is a C# port of every calculation in `wwwroot/assets/js/profile.js`:
+  kcal target (Mifflin-St Jeor), healthy range, suggested target, goal, plan rate and date, allergen rules and messages,
+  FNRI PDRI references, FNRI score, referral reasons and text. Each method names the JavaScript function it mirrors.
+- `GET /api/profile` returns the signed-in student's profile in exactly the shape of the old `nutritipid-profile`
+  localStorage object (404 when none). `POST /api/profile` (antiforgery header) validates with the prototype's rules and
+  messages, computes the goal and `CalorieTarget` on the server, upserts `UserProfile` (clinic sharing tick = `ClinicAccess`)
+  and replaces the `UserAllergy` / `UserHealthCondition` rows. The browser still converts lb and ft; the server stores metric.
+- The onboarding and profiler forms POST to the server first and only continue when it says ok; server errors show in the
+  existing message line. They still write localStorage afterwards so the client-side pages keep working.
+- `_SessionBridge` writes the database profile into `nutritipid-profile` on every page, so dashboard, planner, progress and
+  assistant see it on any device. Another user signing in on the same browser clears the old profile; signing out removes it.
+  The unit the form showed (kg/lb, cm/ft) is kept from the local copy because only metric is stored.
+- Known limits: the progress page's "switch to hold" still only edits the local copy (kept until the next profile save);
+  allergens the admin board adds only in localStorage are refused by the server until they are in the `Allergy` table.
+- Tests: `tests/NutriTipid.Tests` (xUnit) compares the C# port with the real `profile.js` output. Regenerate the expected values
+  with `node tests/NutriTipid.Tests/gen/gen_parity.js` after any change to `profile.js`. Static check: `python3 NutriTipid.Web/tools/verify_step3.py`.
+
 ## Still client-side (localStorage) - Phase 2 work
 
 localStorage keys in use: `nutritipid-theme`, `-profile`, `-account`, `-first`, `-onboard`, `-planner`, `-intake`, `-weight`,
@@ -107,7 +126,7 @@ localStorage keys in use: `nutritipid-theme`, `-profile`, `-account`, `-first`, 
 Everything below lives in the browser only and needs a real backend, database and authentication:
 
 - `nutritipid-theme` - light/dark choice (can stay client-side).
-- `nutritipid-profile` - budget, body metrics, goal, allergies (profiler, onboarding, planner, dashboard, assistant).
+- `nutritipid-profile` - now saved in the database and mirrored into localStorage (see step 3 above); the pages still read the local copy.
 - `nutritipid-account` - name, email, member-since.
 - The mock session / role (student, clinic, admin) used by login, signup and `theme.js` to route the logo and guard pages.
 - Meal plan, diary / meal log, weight entries and targets (planner, dashboard, progress).

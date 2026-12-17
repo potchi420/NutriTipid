@@ -7,3 +7,7 @@ Thumbs.db
 
 # Capstone private handoff (kept locally, not committed)
 NutriTipid-Handoff.md
+
+# .NET build output
+bin/
+obj/

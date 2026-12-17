@@ -33,6 +33,7 @@
   </div>
 
   <form id="profileForm" novalidate>
+    @Html.AntiForgeryToken()
     <div class="week-grid profile-grid">
 
       <div class="panel">
@@ -453,6 +454,29 @@
   age.addEventListener("change", checkAge);
   checkAge();
 
+  /* Save to the database first (antiforgery token in the header), resolves to {ok, message, field}. */
+  function saveToServer(rec) {
+    var tokenEl = form.querySelector('input[name="__RequestVerificationToken"]');
+    return fetch("/api/profile", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "RequestVerificationToken": tokenEl ? tokenEl.value : ""
+      },
+      body: JSON.stringify(rec)
+    }).then(function (res) {
+      return res.json().catch(function () { return { ok: false, message: "Something went wrong. Try again." }; });
+    }).catch(function () {
+      return { ok: false, message: "Could not reach the server. Check your connection and try again." };
+    });
+  }
+  function fieldFor(name) {
+    var map = { age: age, sex: sex, weight: weight, height: height, target: tgt, budget: budget, activity: activity };
+    return map[name] || null;
+  }
+
   function fail(text, el) {
     msg.classList.add("is-error");
     msg.textContent = text;
@@ -496,19 +520,27 @@
       fail("Pick a target between " + inUnit(rg.minKg).toFixed(1) + " and " + wtText(rg.maxKg) + ", the healthy range for your height.", tgt);
       return;
     }
-    try {
-      localStorage.setItem("nutritipid-profile", JSON.stringify({
-        age: a, sex: sex.value,
-        weight: Math.round(kg * 10) / 10, weightUnit: wUnit,
-        height: Math.round(cm), heightUnit: hUnit,
-        activity: activity.value,
-        activityLabel: activity.options[activity.selectedIndex].text,
-        targetKg: tk, goal: NutriTipid.goalFromTarget(Math.round(kg * 10) / 10, tk), budget: Number(budget.value),
-        conditions: chipsIn("conRow"), allergies: chipsIn("allRow"),
-        consent: consentChk.checked
-      }));
-    } catch (err) {}
-    window.location.href = "/dashboard";
+    var rec = {
+      age: a, sex: sex.value,
+      weight: Math.round(kg * 10) / 10, weightUnit: wUnit,
+      height: Math.round(cm), heightUnit: hUnit,
+      activity: activity.value,
+      activityLabel: activity.options[activity.selectedIndex].text,
+      targetKg: tk, goal: NutriTipid.goalFromTarget(Math.round(kg * 10) / 10, tk), budget: Number(budget.value),
+      conditions: chipsIn("conRow"), allergies: chipsIn("allRow"),
+      consent: consentChk.checked
+    };
+    var submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+    saveToServer(rec).then(function (res) {
+      if (submitBtn) submitBtn.disabled = false;
+      if (!res || !res.ok) {
+        fail((res && res.message) || "Something went wrong. Try again.", fieldFor(res && res.field));
+        return;
+      }
+      try { localStorage.setItem("nutritipid-profile", JSON.stringify(rec)); } catch (err) {}
+      window.location.href = "/dashboard";
+    });
   });
 })();
 </script>

@@ -2,10 +2,12 @@
 using Microsoft.EntityFrameworkCore;
 using NutriTipid.Web.Data;
 using NutriTipid.Web.Data.Entities;
+using NutriTipid.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
+builder.Services.AddSingleton<NutritionService>();
 builder.Services.AddRouting(options => options.LowercaseUrls = true);
 
 // The database is required: accounts, roles and sessions live in it (see DB-SETUP.md).

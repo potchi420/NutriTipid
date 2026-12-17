@@ -92,6 +92,9 @@ dotnet ef database update
 
 Until then login fails (the column does not exist yet). The test accounts get their display names on the next start.
 
+**Step 3 (profile API).** No schema change and no new migration: the lookup seeds already match the prototype
+(3 conditions, 7 allergen groups, 5 activity levels). Nothing to run beyond building the app.
+
 ## Troubleshooting
 
 - "ConnectionStrings:NutriTipid is not set" at startup: run the `user-secrets set` command from inside `NutriTipid.Web`.
