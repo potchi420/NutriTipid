@@ -1,0 +1,25 @@
+﻿@{
+    Layout = null;
+}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Logging out - NutriTipid</title>
+<noscript><meta http-equiv="refresh" content="0;url=/"></noscript>
+</head>
+<body>
+<noscript><p>You are logged out. <a href="/">Continue</a></p></noscript>
+<script>
+/* The server session is already closed. Drop the browser-side session keys, then go home. */
+try {
+  localStorage.removeItem("nutritipid-account");
+  sessionStorage.removeItem("nutritipid-first-plan");
+  sessionStorage.removeItem("nutritipid-onboard-step");
+} catch (e) {}
+window.location.replace("/");
+</script>
+</body>
+</html>

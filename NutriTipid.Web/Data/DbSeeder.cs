@@ -12,11 +12,11 @@ public static class DbSeeder
 {
     private const string DevPasswordKey = "Seed:DevPassword";
 
-    private static readonly (string Email, string Role)[] DevAccounts =
+    private static readonly (string Email, string Role, string DisplayName)[] DevAccounts =
     {
-        ("student@nutritipid.test", AppRoles.Student),
-        ("clinic@nutritipid.test", AppRoles.Clinic),
-        ("admin@nutritipid.test", AppRoles.Admin),
+        ("student@nutritipid.test", AppRoles.Student, "Maria Santos"),
+        ("clinic@nutritipid.test", AppRoles.Clinic, "University Clinic"),
+        ("admin@nutritipid.test", AppRoles.Admin, "Administrator"),
     };
 
     public static async Task SeedAsync(IServiceProvider services)
@@ -53,7 +53,7 @@ public static class DbSeeder
             }
 
             var userManager = services.GetRequiredService<UserManager<AppUser>>();
-            foreach (var (email, role) in DevAccounts)
+            foreach (var (email, role, displayName) in DevAccounts)
             {
                 var user = await userManager.FindByEmailAsync(email);
                 if (user == null)
@@ -65,6 +65,7 @@ public static class DbSeeder
                         EmailConfirmed = true,
                         CreatedAt = DateTime.UtcNow,
                         IsActive = true,
+                        DisplayName = displayName,
                     };
                     var created = await userManager.CreateAsync(user, password);
                     if (!created.Succeeded)
@@ -73,6 +74,12 @@ public static class DbSeeder
                         continue;
                     }
                     logger.LogInformation("Created development account {Email} in role {Role}.", email, role);
+                }
+
+                if (string.IsNullOrWhiteSpace(user.DisplayName))
+                {
+                    user.DisplayName = displayName;
+                    await userManager.UpdateAsync(user);
                 }
 
                 if (!await userManager.IsInRoleAsync(user, role))

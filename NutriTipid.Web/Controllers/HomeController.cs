@@ -1,7 +1,9 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace NutriTipid.Web.Controllers;
 
+[AllowAnonymous]
 public class HomeController : Controller
 {
     [HttpGet("")]

@@ -31,10 +31,13 @@
             <span id="themeLabel">Dark</span>
           </button>
           <div class="user-sep" role="separator"></div>
-          <a class="user-item" href="/login" role="menuitem">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
-            <span>Log out</span>
-          </a>
+          <form method="post" action="/logout" class="logout-form" role="none">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="user-item" role="menuitem">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+              <span>Log out</span>
+            </button>
+          </form>
         </div>
       </div>
     </div>

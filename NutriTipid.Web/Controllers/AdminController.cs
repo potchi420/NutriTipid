@@ -1,7 +1,10 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using NutriTipid.Web.Data;
 
 namespace NutriTipid.Web.Controllers;
 
+[Authorize(Roles = AppRoles.Admin)]
 public class AdminController : Controller
 {
     [HttpGet("admin")]

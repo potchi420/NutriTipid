@@ -173,6 +173,17 @@ a {
   color: var(--ink);
   font-weight: 600;
 }
+/* Log out is a POST form; the button looks like the plain header link */
+.logout-form {
+  margin: 0;
+}
+button.header-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
 .app-nav {
   display: flex;
   align-items: center;

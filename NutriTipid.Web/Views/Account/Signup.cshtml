@@ -14,6 +14,7 @@
 
   <div class="auth-card">
     <form id="signupForm" novalidate>
+      @Html.AntiForgeryToken()
       <label class="auth-label" for="name">Full name</label>
       <input class="auth-input" id="name" name="name" type="text" value="Maria Santos" autocomplete="name" required>
 
@@ -83,7 +84,7 @@
 </div>
 @section Scripts {
 <script>
-/* Signup prototype: mock only. No backend, no real registration. */
+/* Signup: checks the shape first, then the server creates the account (POST /signup). */
 (function () {
   "use strict";
   var form = document.getElementById("signupForm");
@@ -328,7 +329,7 @@
     openLegal(String(e.data.href || "/terms"));
   });
 
-  /* Mock submit: validates shape, then pretends. */
+  /* Submit: validates shape, then the server creates the account. */
   if (form) {
     form.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -376,23 +377,42 @@
       }
       signupBtn.disabled = true;
       signupBtn.textContent = "Creating account...";
-      setTimeout(function () {
-        signupBtn.disabled = false;
+      var tokenEl = form.querySelector('input[name="__RequestVerificationToken"]');
+      fetch("/signup", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "RequestVerificationToken": tokenEl ? tokenEl.value : ""
+        },
+        body: JSON.stringify({
+          name: name.value.trim(),
+          email: email.value.trim(),
+          password: password.value,
+          confirm: confirm.value,
+          terms: terms.checked,
+          privacy: privacy.checked,
+          agreeAll: agreeAll.checked
+        })
+      }).then(function (res) {
+        return res.json().catch(function () { return { ok: false, message: "Something went wrong. Try again." }; });
+      }).catch(function () {
+        return { ok: false, message: "Could not reach the server. Check your connection and try again." };
+      }).then(function (res) {
+        if (!res.ok) {
+          signupBtn.disabled = false;
+          signupBtn.innerHTML = "Sign up free &rarr;";
+          error(res.message || "Something went wrong. Try again.");
+          var fields = { name: name, email: email, password: password, confirm: confirm, terms: terms, privacy: privacy, agreeAll: agreeAll };
+          var target = fields[res.field];
+          if (target && !target.disabled) target.focus();
+          return;
+        }
         signupBtn.innerHTML = "Sign up free &rarr;";
-        /* Identity sticks in its own record; the profiler keeps
-            body metrics separate, like AppUsers vs UserProfile. */
-        try {
-          localStorage.setItem("nutritipid-account", JSON.stringify({
-            name: name.value.trim(),
-            email: email.value.trim(),
-            since: new Date().toISOString().slice(0, 10),
-            role: "user",
-            onboarded: false
-          }));
-        } catch (err) {}
-        ok("Account created. Setting up your first week...");
-        setTimeout(function () { window.location.href = "/onboard"; }, 900);
-      }, 700);
+        ok(res.message);
+        setTimeout(function () { window.location.href = res.redirect || "/onboard"; }, 900);
+      });
     });
   }
 })();

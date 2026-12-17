@@ -1,7 +1,8 @@
 # Database setup (Neon PostgreSQL) - Windows, Visual Studio 2022
 
-The app runs without a database (it just logs a warning and the pages stay client-side). Follow these steps to
-create the database, apply the schema and load the seed data (67 dishes with PhilFCT nutrient values, lookups).
+The database is required: the app throws at startup if `ConnectionStrings:NutriTipid` is missing (accounts, roles
+and login live in it). Follow these steps to create the database, apply the schema and load the seed data
+(67 dishes with PhilFCT nutrient values, lookups).
 
 **Never commit the connection string or the dev password.** They go in user secrets (stored under
 `%APPDATA%\Microsoft\UserSecrets`, outside the repo). Do not paste them into `appsettings.json`.
@@ -68,9 +69,32 @@ SELECT "UserName", "IsActive" FROM "AppUsers";   -- the three test accounts
 SELECT * FROM "AppRoles";                   -- Student, Clinic, Admin
 ```
 
+## 5. Accounts and pages (ASP.NET Identity)
+
+Log in at `/login` with the test accounts (password = your `Seed:DevPassword`):
+
+| Account | Role | Lands on | Can open |
+| --- | --- | --- | --- |
+| `student@nutritipid.test` | Student | `/dashboard` (it has a sample profile) | `/dashboard`, `/planner`, `/progress`, `/onboard`, `/profiler` |
+| `clinic@nutritipid.test` | Clinic | `/clinic` | `/clinic`, `/clinic/patient` |
+| `admin@nutritipid.test` | Admin | `/admin` | `/admin`, `/admin/console` |
+
+New sign-ups get the Student role and go to `/onboard`. A student with no profile row is sent to `/onboard` after
+login. Opening a page of another role shows `/access-denied`. Five wrong passwords lock the account for 5 minutes.
+Forgot password shows its "NT-" key in the on-page inbox box (no email service); it is a 6-digit code tied to the account.
+
+**Display name column.** Signup stores the full name in `AppUsers.DisplayName` (max 100). After pulling this change run:
+
+```
+dotnet ef migrations add AddDisplayName
+dotnet ef database update
+```
+
+Until then login fails (the column does not exist yet). The test accounts get their display names on the next start.
+
 ## Troubleshooting
 
-- "Connection string 'NutriTipid' was not found": run the `user-secrets set` command from inside `NutriTipid.Web`.
+- "ConnectionStrings:NutriTipid is not set" at startup: run the `user-secrets set` command from inside `NutriTipid.Web`.
 - "Database has pending migrations": run `dotnet ef database update`, then start the app again.
 - SSL or timeout errors: Neon free projects suspend when idle, the first connection can take a few seconds. Retry.
 - Changing the model later: `dotnet ef migrations add <Name>` then `dotnet ef database update`.

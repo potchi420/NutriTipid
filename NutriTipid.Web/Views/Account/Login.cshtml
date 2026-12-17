@@ -13,6 +13,7 @@
 
   <div class="auth-card">
     <form id="loginForm" novalidate>
+      @Html.AntiForgeryToken()
       <label class="auth-label" for="email">Email address</label>
       <input class="auth-input" id="email" name="email" type="email" value="maria@@example.com" autocomplete="email" required>
 
@@ -43,7 +44,7 @@
 </main>
 @section Scripts {
 <script>
-/* Login prototype: mock only. No backend, no real auth. */
+/* Login: checks the shape first, then the server decides (POST /login). */
 (function () {
   "use strict";
   var form = document.getElementById("loginForm");
@@ -70,24 +71,23 @@
     msg.textContent = text;
   }
 
-  /* Read a JSON list from localStorage, or [] when missing or broken. */
-  function readList(key) {
-    var list = null;
-    try { list = JSON.parse(localStorage.getItem(key) || "[]"); } catch (e) {}
-    return Array.isArray(list) ? list : [];
-  }
-  /* Role the admin set in the console for this email: user, clinic, admin, or "". */
-  function overlayRole(mail) {
-    var meta = null;
-    try { meta = JSON.parse(localStorage.getItem("nutritipid-usermeta") || "null"); } catch (e) {}
-    if (!meta || typeof meta !== "object") return "";
-    var lowered = String(mail).toLowerCase();
-    var map = { "Student": "user", "Clinic viewer": "clinic", "Admin": "admin" };
-    for (var k in meta) {
-      if (Object.prototype.hasOwnProperty.call(meta, k) && k.toLowerCase() === lowered &&
-          meta[k] && map.hasOwnProperty(meta[k].role)) return map[meta[k].role];
-    }
-    return "";
+  /* POST JSON with the antiforgery token in the header. Always resolves to an AuthResult-shaped object. */
+  function postJson(url, body) {
+    var tokenEl = form.querySelector('input[name="__RequestVerificationToken"]');
+    return fetch(url, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "RequestVerificationToken": tokenEl ? tokenEl.value : ""
+      },
+      body: JSON.stringify(body)
+    }).then(function (res) {
+      return res.json().catch(function () { return { ok: false, message: "Something went wrong. Try again." }; });
+    }).catch(function () {
+      return { ok: false, message: "Could not reach the server. Check your connection and try again." };
+    });
   }
 
   /* Show or hide password. Real toggle, local only. */
@@ -110,7 +110,7 @@
     if (el) el.addEventListener("click", function (e) { e.preventDefault(); notice(pair[1]); });
   });
 
-  /* Mock submit: validates shape, then pretends. */
+  /* Submit: validates shape, then the server checks the account. */
   if (form) {
     form.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -126,55 +126,24 @@
         if (password) password.focus();
         return;
       }
-      function listed(key) {
-        return readList(key).some(function (x) { return String(x).toLowerCase() === mail.toLowerCase(); });
-      }
-      if (listed("nutritipid-deactivated")) {
-        error("This account is deactivated. Contact the administrator.");
-        if (email) email.focus();
-        return;
-      }
-      if (listed("nutritipid-deleted")) {
-        error("This account was removed. Contact the administrator.");
-        if (email) email.focus();
-        return;
-      }
       loginBtn.disabled = true;
       loginBtn.textContent = "Logging in...";
       notice("");
-      setTimeout(function () {
-        loginBtn.disabled = false;
-        loginBtn.innerHTML = "Log In &rarr;";
-        /* Email decides the role, like AppRole in the schema. The three
-           demo personas are long-standing members; anyone else gets the
-           first-run setup unless they finished it before. */
-        var lowered = mail.toLowerCase();
-        var byPrefix = lowered.indexOf("clinic") === 0 || lowered.indexOf("admin") === 0 || lowered.indexOf("maria") === 0;
-        var set = overlayRole(mail);
-        var isClinic = set ? set === "clinic" : lowered.indexOf("clinic") === 0;
-        var isAdmin = set ? set === "admin" : lowered.indexOf("admin") === 0;
-        var isPersona = isClinic || isAdmin || byPrefix;
-        var localPart = mail.split("@@")[0] || "Student";
-        var pretty = localPart.charAt(0).toUpperCase() + localPart.slice(1).replace(/[._]/g, " ");
-        var existing = null;
-        try { existing = JSON.parse(localStorage.getItem("nutritipid-account") || "null"); } catch (err) {}
-        var onboarded = isPersona || !!(existing && existing.email === mail && existing.onboarded);
-        try {
-          localStorage.setItem("nutritipid-account", JSON.stringify({
-            name: isClinic ? "University Clinic" : (isAdmin ? "Administrator" : pretty),
-            email: mail,
-            since: (existing && existing.email === mail && existing.since) || new Date().toISOString().slice(0, 10),
-            role: isClinic ? "clinic" : (isAdmin ? "admin" : "user"),
-            onboarded: onboarded
-          }));
-        } catch (err) {}
-        ok(isClinic ? "Welcome back. Opening your patient list..."
-          : onboarded ? "Welcome back. Taking you to your dashboard..."
-          : "Found you. Finishing first-time setup...");
+      var returnUrl = new URLSearchParams(window.location.search).get("ReturnUrl") || "";
+      postJson("/login", { email: mail, password: pass, returnUrl: returnUrl }).then(function (res) {
+        if (!res.ok) {
+          loginBtn.disabled = false;
+          loginBtn.innerHTML = "Log In &rarr;";
+          error(res.message || "Something went wrong. Try again.");
+          var target = res.field === "password" ? password : email;
+          if (target) target.focus();
+          return;
+        }
+        ok(res.message);
         setTimeout(function () {
-          window.location.href = isClinic ? "/clinic" : (isAdmin ? "/admin" : (onboarded ? "/dashboard" : "/onboard"));
+          window.location.href = res.redirect || "/dashboard";
         }, 900);
-      }, 700);
+      });
     });
   }
 })();

@@ -1,0 +1,18 @@
+﻿@{
+    ViewData["Title"] = "No access - NutriTipid";
+    ViewData["Description"] = "You do not have access to this page.";
+    ViewData["BodyClass"] = "auth-page";
+    var homeUrl = ViewData["HomeUrl"] as string ?? "/login";
+    var homeLabel = ViewData["HomeLabel"] as string ?? "Log in";
+}
+@section Styles {
+<link rel="stylesheet" href="~/assets/css/auth.css">
+}
+<main class="auth-wrap">
+  <h1>No access</h1>
+  <p class="auth-sub">You do not have access to this page.</p>
+
+  <div class="auth-card">
+    <a href="@homeUrl" class="btn btn-primary auth-submit" style="text-decoration:none">@homeLabel</a>
+  </div>
+</main>

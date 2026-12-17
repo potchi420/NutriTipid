@@ -1,9 +1,11 @@
 ﻿using System.Diagnostics;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NutriTipid.Web.Models;
 
 namespace NutriTipid.Web.Controllers;
 
+[AllowAnonymous]
 public class ErrorController : Controller
 {
     [Route("error")]

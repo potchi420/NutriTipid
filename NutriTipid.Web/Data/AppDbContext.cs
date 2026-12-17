@@ -47,6 +47,7 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>
             e.Property(x => x.NormalizedUserName).HasMaxLength(100);
             e.Property(x => x.Email).HasMaxLength(100);
             e.Property(x => x.NormalizedEmail).HasMaxLength(100);
+            e.Property(x => x.DisplayName).HasMaxLength(100);
             e.Property(x => x.CreatedAt).HasColumnType("timestamp with time zone").HasDefaultValueSql("now()");
             e.Property(x => x.IsActive).HasDefaultValue(true);
             e.Property(x => x.RemovedAt).HasColumnType("timestamp with time zone");

@@ -8,38 +8,49 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 builder.Services.AddRouting(options => options.LowercaseUrls = true);
 
-// The database is optional while the prototype pages still run client-side.
-// Without ConnectionStrings:NutriTipid the app starts exactly as before (see DB-SETUP.md).
+// The database is required: accounts, roles and sessions live in it (see DB-SETUP.md).
 var connectionString = builder.Configuration.GetConnectionString("NutriTipid");
-var databaseConfigured = !string.IsNullOrWhiteSpace(connectionString);
-
-if (databaseConfigured)
+if (string.IsNullOrWhiteSpace(connectionString))
 {
-    builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
-
-    builder.Services
-        .AddIdentity<AppUser, AppRole>(options =>
-        {
-            options.Password.RequiredLength = 6;
-            options.Password.RequireDigit = false;
-            options.Password.RequireLowercase = false;
-            options.Password.RequireUppercase = false;
-            options.Password.RequireNonAlphanumeric = false;
-            options.User.RequireUniqueEmail = true;
-            options.Lockout.AllowedForNewUsers = true;
-            options.Lockout.MaxFailedAccessAttempts = 5;
-            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
-        })
-        .AddEntityFrameworkStores<AppDbContext>()
-        .AddDefaultTokenProviders();
+    throw new InvalidOperationException(
+        "ConnectionStrings:NutriTipid is not set. The app needs its database to start. " +
+        "Follow DB-SETUP.md (dotnet user-secrets set \"ConnectionStrings:NutriTipid\" \"...\").");
 }
+
+builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+
+builder.Services
+    .AddIdentity<AppUser, AppRole>(options =>
+    {
+        options.Password.RequiredLength = 6;
+        options.Password.RequireDigit = false;
+        options.Password.RequireLowercase = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+        options.User.RequireUniqueEmail = true;
+        options.Lockout.AllowedForNewUsers = true;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+    })
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddDefaultTokenProviders();
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.LoginPath = "/login";
+    options.LogoutPath = "/logout";
+    options.AccessDeniedPath = "/access-denied";
+    options.Cookie.Name = "NutriTipid.Auth";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.SlidingExpiration = true;
+    options.ExpireTimeSpan = TimeSpan.FromDays(7);
+});
+
+// The auth pages post JSON with fetch and send the antiforgery token in this header.
+builder.Services.AddAntiforgery(options => options.HeaderName = "RequestVerificationToken");
 
 var app = builder.Build();
-
-if (!databaseConfigured)
-{
-    app.Logger.LogWarning("ConnectionStrings:NutriTipid is not set. Running without the database, pages stay client-side. See DB-SETUP.md.");
-}
 
 if (!app.Environment.IsDevelopment())
 {
@@ -52,20 +63,16 @@ app.UseStaticFiles();
 
 app.UseRouting();
 
-if (databaseConfigured)
-{
-    app.UseAuthentication();
-    app.UseAuthorization();
-}
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
 
-if (databaseConfigured)
+using (var scope = app.Services.CreateScope())
 {
-    using var scope = app.Services.CreateScope();
     await DbSeeder.SeedAsync(scope.ServiceProvider);
 }
 

@@ -2,7 +2,8 @@
 
 Phase 1 is a straight port of the static prototype (`index.html`, `pages/`, `assets/`) into a real
 ASP.NET Core 8 MVC project. Same markup, same CSS, same JavaScript behaviour. No database, no
-authentication, no models: the pages still keep everything in the browser.
+authentication, no models: the pages still keep everything in the browser. (Step 2 since added real accounts:
+see "Accounts" below.)
 
 The original static files are untouched and still open straight from disk.
 
@@ -75,6 +76,18 @@ Razor note: a literal `@` in a view (emails, regexes, CSS at-rules) must be writ
 The three old stub pages were client-side redirects, so they are server redirects now.
 Static assets keep the `/assets/...` structure.
 
+## Accounts (step 2: ASP.NET Identity)
+
+Login, signup, forgot password and logout are real now (`AccountController`, JSON endpoints called by the auth pages
+with the antiforgery token in the `RequestVerificationToken` header). The database is required, see `DB-SETUP.md`
+(test accounts, roles, the `AddDisplayName` migration).
+
+- Student: `/dashboard`, `/planner`, `/progress`, `/onboard`, `/profiler`. Clinic: `/clinic`. Admin: `/admin`, `/admin/console`.
+- Anonymous: `/`, `/terms`, `/privacy`, `/login`, `/signup`, `/forgot-password`, `/access-denied`, `/error`.
+- `Views/Shared/_SessionBridge.cshtml` (rendered in `_Layout`) mirrors the signed-in account into the
+  `nutritipid-account` localStorage key for the pages that are still client-side, and removes it when signed out.
+- Log out is a POST form to `/logout` (header menus). `python3 tools/verify_auth.py` checks the wiring.
+
 ## Verify
 
 ```
@@ -100,5 +113,5 @@ Everything below lives in the browser only and needs a real backend, database an
 - Meal plan, diary / meal log, weight entries and targets (planner, dashboard, progress).
 - Food and price board data (`board.js`, `foods.js`, admin board edits) and the admin console's user and audit lists.
 - Clinic patient list and reports (`clinic.js`), consent flags.
-- Sign-up, login and forgot-password are all mock: no real credentials, hashing, tokens or email.
+- Sign-up, login and forgot-password are real now (Identity). There is still no email service: the reset key shows on the page.
 - The assistant (`assistant.js`) answers from local data only.

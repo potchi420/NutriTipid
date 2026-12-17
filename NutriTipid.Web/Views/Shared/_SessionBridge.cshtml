@@ -1,0 +1,77 @@
+﻿@using System.Text.Json
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using NutriTipid.Web.Data
+@using NutriTipid.Web.Data.Entities
+@inject UserManager<AppUser> Users
+@inject AppDbContext Db
+@{
+    // Bridge for the pages that still run on localStorage (until they move to the database).
+    // The server session is the gate. This only mirrors who is signed in into the key the page scripts read.
+    // "null" = nobody signed in (drop stale keys), "undefined" = could not tell (touch nothing).
+    var accountJson = "undefined";
+    if (User.Identity?.IsAuthenticated != true)
+    {
+        accountJson = "null";
+    }
+    else
+    {
+        try
+        {
+            var me = await Users.GetUserAsync(User);
+            if (me != null)
+            {
+                var role = User.IsInRole(AppRoles.Admin) ? "admin" : (User.IsInRole(AppRoles.Clinic) ? "clinic" : "user");
+                var hasProfile = await Db.UserProfiles.AnyAsync(p => p.UserId == me.Id);
+                var mail = me.Email ?? me.UserName ?? string.Empty;
+                var local = mail.Split((char)64)[0];
+                var pretty = local.Length > 0
+                    ? char.ToUpperInvariant(local[0]) + local.Substring(1).Replace('.', ' ').Replace('_', ' ')
+                    : "Student";
+                var shownName = !string.IsNullOrWhiteSpace(me.DisplayName) ? me.DisplayName : pretty;
+                accountJson = JsonSerializer.Serialize(new
+                {
+                    name = shownName,
+                    email = mail,
+                    since = me.CreatedAt.ToString("yyyy-MM-dd"),
+                    role,
+                    onboarded = role != "user" || hasProfile
+                });
+            }
+        }
+        catch (Exception)
+        {
+            accountJson = "undefined";
+        }
+    }
+}
+<script>
+/* Session bridge: mirrors the signed-in server account into localStorage "nutritipid-account". */
+(function () {
+  var server = @Html.Raw(accountJson);
+  var KEY = "nutritipid-account";
+  try {
+    if (server === undefined) return;
+    if (server === null) {
+      localStorage.removeItem(KEY);
+      sessionStorage.removeItem("nutritipid-first-plan");
+      sessionStorage.removeItem("nutritipid-onboard-step");
+      return;
+    }
+    var old = null;
+    try { old = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+    var same = !!(old && String(old.email || "").toLowerCase() === String(server.email).toLowerCase());
+    if (!same) {
+      sessionStorage.removeItem("nutritipid-first-plan");
+      sessionStorage.removeItem("nutritipid-onboard-step");
+    }
+    localStorage.setItem(KEY, JSON.stringify({
+      name: server.name,
+      email: server.email,
+      since: (same && old.since) || server.since,
+      role: server.role,
+      onboarded: !!(server.onboarded || (same && old.onboarded))
+    }));
+  } catch (e) {}
+})();
+</script>
