@@ -95,6 +95,17 @@ Until then login fails (the column does not exist yet). The test accounts get th
 **Step 3 (profile API).** No schema change and no new migration: the lookup seeds already match the prototype
 (3 conditions, 7 allergen groups, 5 activity levels). Nothing to run beyond building the app.
 
+**Step 4 (admin board and console).** No schema change and no new migration. Nothing to run beyond building the app.
+New dishes and allergens get ids from the PostgreSQL sequences; the app moves each sequence past the seeded ids before its
+first insert (`setval`), so no manual SQL is needed. Price changes write to `"PriceHistory"`, deactivate and delete set
+`"AppUsers"."IsActive"` and `"RemovedAt"`. To look at them in the Neon SQL Editor:
+
+```sql
+SELECT * FROM "PriceHistory" ORDER BY "UpdatedAt" DESC;
+SELECT "Email", "IsActive", "RemovedAt" FROM "AppUsers";
+SELECT "Name", "Price", "IsActive" FROM "FoodItem" WHERE "FoodId" > 67;   -- dishes added on the admin board
+```
+
 ## Troubleshooting
 
 - "ConnectionStrings:NutriTipid is not set" at startup: run the `user-secrets set` command from inside `NutriTipid.Web`.

@@ -31,6 +31,7 @@ EXPECT = {
     "Dashboard": "Authorize(Roles = AppRoles.Student)", "Planner": "Authorize(Roles = AppRoles.Student)",
     "Progress": "Authorize(Roles = AppRoles.Student)", "Profile": "Authorize(Roles = AppRoles.Student)",
     "Clinic": "Authorize(Roles = AppRoles.Clinic)", "Admin": "Authorize(Roles = AppRoles.Admin)",
+    "Foods": "Authorize",
 }
 cdir = os.path.join(WEB, "Controllers")
 for fn in sorted(os.listdir(cdir)):

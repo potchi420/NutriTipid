@@ -8,6 +8,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton<NutritionService>();
+builder.Services.AddScoped<FoodBoardService>();
+builder.Services.AddScoped<AccountAdminService>();
 builder.Services.AddRouting(options => options.LowercaseUrls = true);
 
 // The database is required: accounts, roles and sessions live in it (see DB-SETUP.md).
@@ -47,6 +49,25 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.SlidingExpiration = true;
     options.ExpireTimeSpan = TimeSpan.FromDays(7);
+
+    // Keep Identity's own security stamp check and add one more after it: an account that is inactive or removed
+    // right now is signed out on its next request (see Services/SessionGuard.cs).
+    var stampCheck = options.Events.OnValidatePrincipal;
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        if (stampCheck != null)
+        {
+            await stampCheck(context);
+        }
+        await SessionGuard.RejectInactiveAsync(context);
+    };
+});
+
+// Re-read the security stamp every minute (default is 30). An admin changing a role or deactivating or removing an
+// account updates the stamp, so that user's open session ends within about a minute.
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+{
+    options.ValidationInterval = TimeSpan.FromMinutes(1);
 });
 
 // The auth pages post JSON with fetch and send the antiforgery token in this header.

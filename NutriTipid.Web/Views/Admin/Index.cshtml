@@ -93,15 +93,55 @@
 </section>
 @section Scripts {
 <script src="~/assets/js/profile.js"></script>
-<script src="~/assets/js/board.js"></script>
 <script src="~/assets/js/foods.js"></script>
 <script>
-/* admin board: writes the reference data the rest of the app reads */
+/* admin board: edits the reference data in the database, the rest of the app reads it from there */
 (function () {
   "use strict";
-  var B = window.NutriTipidBoard;
-  var ADMIN = "admin@@example.com";
   var PAGE = 8;
+  /* rows and the allergen lookup as the server last sent them */
+  var data = { dishes: [], allergens: [] };
+  var loaded = false;
+
+  /* POST/GET JSON with the antiforgery token in the header. Always resolves to an { ok, message, field, data } object. */
+  function api(method, url, body) {
+    var tokenEl = document.querySelector('input[name="__RequestVerificationToken"]');
+    var opts = {
+      method: method,
+      credentials: "same-origin",
+      headers: {
+        "Accept": "application/json",
+        "RequestVerificationToken": tokenEl ? tokenEl.value : ""
+      }
+    };
+    if (body !== undefined) {
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(body);
+    }
+    return fetch(url, opts).then(function (res) {
+      return res.json().catch(function () { return { ok: false, message: "Something went wrong. Try again." }; });
+    }).catch(function () {
+      return { ok: false, message: "Could not reach the server. Check your connection and try again." };
+    });
+  }
+  function take(res) {
+    if (res && res.ok && res.data && Array.isArray(res.data.dishes)) {
+      data = { dishes: res.data.dishes, allergens: res.data.allergens || [] };
+      loaded = true;
+    }
+    return res;
+  }
+  function load() {
+    return api("GET", "/api/admin/board").then(function (res) {
+      if (!take(res)) return res;
+      if (!res.ok) countEl.textContent = res.message;
+      renderBoard();
+      return res;
+    });
+  }
+  function allergenNames() {
+    return data.allergens.map(function (a) { return a.name; });
+  }
   var X_SVG = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
 
   /* the dishes come from foods.js, records stay keyed by the catalogue
@@ -133,14 +173,6 @@
     for (var j = 0; j < name.length; j++) code = (code + name.charCodeAt(j)) % FALLBACK.length;
     return { dot: name.charAt(0).toUpperCase(), color: FALLBACK[code] };
   }
-  var BASE = Foods.map(function (f) {
-    var v = visOf(f.name);
-    return {
-      name: f.name, price: f.price, kcal: f.kcal, protein: f.protein, cat: f.cat,
-      al: (f.al || []).slice(), dot: v.dot, color: v.color, ink: v.ink
-    };
-  });
-
   /* Local photo set keyed by the original dish name; renames keep the photo. */
   var IMG = {
     "Lugaw": "/assets/img/dishes/lugaw.jpg",
@@ -163,49 +195,30 @@
   var IMGC = {};
   Object.keys(IMG).forEach(function (k) { IMGC[Foods.canon(k)] = IMG[k]; });
 
-  /* Effective rows: meta edits overlay the base, extras carry their own.
-     Source follows the schema's FoodSource lookup; "Computed" is the
-     default estimate and stays off the row so real tables stand out. */
-  var TABLE_SOURCES = ["PhilFCT", "FNRI", "USDA"];
-  function rowSource(raw) {
-    return TABLE_SOURCES.indexOf(raw) >= 0 ? raw : null;
-  }
+  /* Rows come from the database. Source follows the schema's FoodSource lookup;
+     "Computed" is the default estimate and stays off the row so real tables
+     stand out (the server sends nsrc only for PhilFCT, FNRI and USDA). */
   function dishList() {
-    var rows = BASE.map(function (d) {
-      var m = B.metaOf(d.name) || {};
+    return data.dishes.map(function (d) {
+      var v = visOf(d.key);
       return {
-        key: d.name,
-        name: m.name || d.name,
-        price: d.price,
-        kcal: typeof m.kcal === "number" ? m.kcal : d.kcal,
-        protein: typeof m.protein === "number" ? m.protein : d.protein,
-        cat: Foods.catLabel(m.cat || d.cat),
-        rawCat: d.cat,
-        al: m.al || d.al || [],
-        nsrc: rowSource(m.source),
-        dot: d.dot,
-        color: d.color,
-        ink: d.ink,
-        base: true
-      };
-    });
-    B.extraDishes().forEach(function (d) {
-      var code = 0;
-      for (var j = 0; j < d.name.length; j++) code = (code + d.name.charCodeAt(j)) % FALLBACK.length;
-      rows.push({
-        key: d.name,
+        id: d.id,
+        key: d.key,
         name: d.name,
         price: d.price,
         kcal: d.kcal,
         protein: d.protein,
-        cat: Foods.catLabel(d.cat),
+        cat: d.cat,
+        rawCat: d.rawCat,
         al: d.al || [],
-        nsrc: rowSource(d.source),
-        dot: d.name.charAt(0).toUpperCase(),
-        color: FALLBACK[code]
-      });
+        nsrc: d.nsrc || null,
+        active: d.active,
+        dot: v.dot,
+        color: v.color,
+        ink: v.ink,
+        base: !!d.base
+      };
     });
-    return rows;
   }
 
   var boardEl = document.getElementById("boardList");
@@ -232,7 +245,7 @@
   function renderBoard() {
     var all = dishList();
     renderTally(all);
-    var pool = all.filter(function (d) { return state.showOff || B.isActive(d.key); });
+    var pool = all.filter(function (d) { return state.showOff || d.active; });
     var rows = pool.filter(matches);
     var pages = Math.max(1, Math.ceil(rows.length / PAGE));
     if (state.page > pages) state.page = pages;
@@ -252,7 +265,7 @@
       boardEl.appendChild(buildRow(d));
     });
     while (boardEl.children.length < PAGE) boardEl.appendChild(blankRow());
-    var offCount = all.length - all.filter(function (d) { return B.isActive(d.key); }).length;
+    var offCount = all.length - all.filter(function (d) { return d.active; }).length;
     countEl.textContent = state.q
       ? rows.length + " of " + pool.length + " dishes match."
       : rows.length + " dishes on the board" + (state.showOff && offCount ? " \u00B7 " + offCount + " deactivated" : "") + ".";
@@ -271,7 +284,7 @@
     return div;
   }
   function buildRow(d) {
-    var on = B.isActive(d.key);
+    var on = d.active;
     var row = document.createElement("div");
     row.className = "meal" + (on ? "" : " is-off");
     row.setAttribute("data-key", d.key);
@@ -326,7 +339,7 @@
     var price = document.createElement("button");
     price.type = "button";
     price.className = "price-btn";
-    price.textContent = "P" + B.priceOf(d.key, d.price);
+    price.textContent = "P" + d.price;
     price.setAttribute("aria-label", "Edit price of " + d.name);
     price.addEventListener("click", function () { startEdit(d); });
     nums.appendChild(price);
@@ -336,8 +349,12 @@
     act.textContent = on ? "Deactivate" : "Activate";
     act.setAttribute("aria-label", (on ? "Deactivate " : "Activate ") + d.name);
     act.addEventListener("click", function () {
-      B.toggleActive(d.key);
-      renderBoard();
+      act.disabled = true;
+      api("POST", "/api/admin/dishes/" + d.id + "/active", { active: !d.active }).then(function (res) {
+        take(res);
+        if (!res.ok) countEl.textContent = res.message;
+        renderBoard();
+      });
     });
     nums.appendChild(act);
     row.appendChild(nums);
@@ -358,7 +375,7 @@
     var input = document.createElement("input");
     input.type = "number";
     input.className = "auth-input tabular";
-    input.value = B.priceOf(d.key, d.price);
+    input.value = d.price;
     input.setAttribute("aria-label", "New price for " + d.name);
     var err = document.createElement("span");
     err.className = "edit-note";
@@ -374,11 +391,16 @@
       var v = Number(input.value);
       if (!(v > 0)) { err.textContent = "Use a peso amount."; return; }
       if (Math.round(v) !== v || v % 5 !== 0) { err.textContent = "Vendors round to fives."; return; }
-      if (B.setPrice(d.key, v, ADMIN, d.price)) {
-        renderBoard();
-      } else {
-        err.textContent = "Vendors round to fives.";
-      }
+      okBtn.disabled = true;
+      api("POST", "/api/admin/dishes/" + d.id + "/price", { price: v }).then(function (res) {
+        if (res.ok) {
+          take(res);
+          renderBoard();
+        } else {
+          okBtn.disabled = false;
+          err.textContent = res.message;
+        }
+      });
     }
     okBtn.addEventListener("click", save);
     input.addEventListener("keydown", function (e) { if (e.key === "Enter") save(); if (e.key === "Escape") renderBoard(); });
@@ -439,7 +461,7 @@
   var dishSave = document.getElementById("dishSave");
   var mode = "add";
   var editingKey = null;
-  var editingBase = false;
+  var editingId = null;
   var editingRaw = null;
   var lastFocus = null;
 
@@ -454,9 +476,9 @@
      remove a lookup nobody uses, new ones land ready to tag */
   function buildAlChips(selected) {
     dishAl.innerHTML = "";
-    var dishes = dishList();
-    B.allergens().forEach(function (a) {
-      var used = dishes.some(function (d) { return (d.al || []).indexOf(a) >= 0; });
+    data.allergens.forEach(function (item) {
+      var a = item.name;
+      var used = !!item.used;
       var wrap = document.createElement("span");
       wrap.className = "tag-chip";
       var b = document.createElement("button");
@@ -480,8 +502,12 @@
       } else {
         x.setAttribute("aria-label", "Remove " + a + " from the lookup");
         x.addEventListener("click", function () {
-          B.removeAllergen(a);
-          buildAlChips(chipsOn(dishAl, ".tag-btn"));
+          var keep = chipsOn(dishAl, ".tag-btn");
+          api("POST", "/api/admin/allergens/remove", { name: a }).then(function (res) {
+            take(res);
+            dishErr.textContent = res.ok ? "" : res.message;
+            buildAlChips(res.ok ? keep.filter(function (n) { return n !== a; }) : keep);
+          });
         });
       }
       wrap.appendChild(x);
@@ -499,10 +525,18 @@
       e.preventDefault();
       var v = inp.value.trim();
       if (!v) return;
-      if (B.allergens().indexOf(v) >= 0) { dishErr.textContent = "Already in the lookup."; return; }
-      B.addAllergen(v);
-      dishErr.textContent = "";
-      buildAlChips(chipsOn(dishAl, ".tag-btn").concat([v]));
+      if (allergenNames().indexOf(v) >= 0) { dishErr.textContent = "Already in the lookup."; return; }
+      var keep = chipsOn(dishAl, ".tag-btn");
+      api("POST", "/api/admin/allergens", { name: v }).then(function (res) {
+        take(res);
+        if (!res.ok) {
+          dishErr.textContent = res.message;
+          buildAlChips(keep);
+          return;
+        }
+        dishErr.textContent = "";
+        buildAlChips(keep.concat([v]));
+      });
     });
     addWrap.appendChild(inp);
     dishAl.appendChild(addWrap);
@@ -515,7 +549,7 @@
     if (mode === "add") {
       sheetTitle.textContent = "Add dish";
       editingKey = null;
-      editingBase = false;
+      editingId = null;
       editingRaw = null;
       dishName.value = "";
       dishCat.value = "Ulam";
@@ -527,11 +561,11 @@
     } else {
       sheetTitle.textContent = "Edit dish";
       editingKey = d.key;
-      editingBase = !!d.base;
+      editingId = d.id;
       editingRaw = d.rawCat || null;
       dishName.value = d.name;
       dishCat.value = d.cat;
-      dishPrice.value = B.priceOf(d.key, d.price);
+      dishPrice.value = d.price;
       dishKcal.value = d.kcal;
       dishProtein.value = d.protein;
       buildAlChips(d.al || []);
@@ -569,28 +603,28 @@
       dishErr.textContent = "kcal and protein need whole numbers.";
       return;
     }
+    var body = { name: name, cat: cat, price: price, kcal: kcal, protein: prot, allergens: al, source: nsrc };
+    dishSave.disabled = true;
     if (mode === "add") {
-      B.addExtra({ name: name, price: price, kcal: kcal, protein: prot, cat: cat, al: al, source: nsrc });
-      state.page = 9999; /* land on the new dish's page */
-    } else if (editingBase) {
+      api("POST", "/api/admin/dishes", body).then(done);
+    } else {
       /* the sheet only offers three labels, so an untouched category keeps
          the catalogue's finer one (veggie, egg, seafood) */
-      B.setDishMeta(editingKey, {
-        name: name === editingKey ? undefined : name,
-        cat: Foods.catLabel(editingRaw) === cat ? undefined : cat, al: al, kcal: kcal, protein: prot, source: nsrc
-      });
-    } else {
-      B.updateExtra(editingKey, {
-        name: name === editingKey ? undefined : name,
-        cat: cat, al: al, kcal: kcal, protein: prot, source: nsrc
-      });
+      if (Foods.catLabel(editingRaw) === cat) delete body.cat;
+      api("POST", "/api/admin/dishes/" + editingId + "/edit", body).then(done);
     }
-    closeSheet();
-    renderBoard();
+    function done(res) {
+      dishSave.disabled = false;
+      if (!res.ok) { dishErr.textContent = res.message; return; }
+      take(res);
+      if (mode === "add") state.page = 9999; /* land on the new dish's page */
+      closeSheet();
+      renderBoard();
+    }
   });
 
   document.getElementById("boardAlNote").textContent = window.NutriTipidAllergenNote || "";
-  renderBoard();
+  load();
 })();
 </script>
 @await Html.PartialAsync("_AdminTabBar")

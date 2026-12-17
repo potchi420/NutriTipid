@@ -117,11 +117,56 @@ against the original page after whitespace normalisation and the link rewrites.
 - Tests: `tests/NutriTipid.Tests` (xUnit) compares the C# port with the real `profile.js` output. Regenerate the expected values
   with `node tests/NutriTipid.Tests/gen/gen_parity.js` after any change to `profile.js`. Static check: `python3 NutriTipid.Web/tools/verify_step3.py`.
 
+## Admin food board and console (step 4: moved to the database)
+
+- `Services/FoodBoardService.cs` (scoped): dish list with category, price, kcal, protein, allergens, source and on/off flag;
+  price edit (positive multiple of 5, writes a `PriceHistory` row with old and new price, the admin's user id and the time);
+  add and edit dish (name required and new, price multiple of 5, kcal and protein whole numbers, allergens from the `Allergy`
+  table; nutrients the form does not collect stay absent; source "Surveyed" and method Estimate unless a table is picked);
+  on/off switch (`FoodItem.IsActive`, off dishes stay in the database); allergen lookup add and remove (a name in use by a
+  dish or a student's allergy list cannot be removed). Messages are the prototype's. Pure rules live in `Services/BoardRules.cs`.
+- `Services/AccountAdminService.cs` (scoped): account list with search, one role per user, deactivate or activate
+  (`IsActive`), soft delete (`RemovedAt`, the row stays), and the price history and clinic access log lists. An admin cannot
+  deactivate, delete or demote their own account. Pure rules live in `Services/AccountRules.cs`.
+- `Controllers/AdminController.cs` (`[Authorize(Roles = AppRoles.Admin)]`): JSON API, every POST has `[ValidateAntiForgeryToken]`
+  (token in the `RequestVerificationToken` header) and answers `{ ok, message, field, data }`.
+
+  | Method and URL | What it does |
+  | --- | --- |
+  | GET `/api/admin/board` | all dishes (off ones too) and the allergen lookup |
+  | POST `/api/admin/dishes` | add dish |
+  | POST `/api/admin/dishes/{id}/edit` | edit dish (name, category, price, kcal, protein, allergens, source) |
+  | POST `/api/admin/dishes/{id}/price` | set price |
+  | POST `/api/admin/dishes/{id}/active` | switch on or off `{ active }` |
+  | POST `/api/admin/allergens` and `/api/admin/allergens/remove` | add or remove an allergen `{ name }` |
+  | GET `/api/admin/accounts?q=` | accounts (removed ones flagged) |
+  | POST `/api/admin/accounts/{id}/role` | set the one role `{ role }` (Student, Clinic viewer, Admin) |
+  | POST `/api/admin/accounts/{id}/active` | deactivate or activate `{ active }` |
+  | POST `/api/admin/accounts/{id}/remove` | soft delete (the confirm dialog stays in the page) |
+  | GET `/api/admin/logs` | price history and clinic access log, newest first |
+  | GET `/api/foods` | any signed-in user: the board in the localStorage shapes below |
+
+- `Views/Admin/Index.cshtml` and `Console.cshtml` call this API, show server messages in their existing message lines and redraw
+  from the lists the server returns. They no longer touch any localStorage key.
+- Students see the board: `_SessionBridge` writes the current board into the keys `board.js` already reads on every page:
+  `nutritipid-priceboard` `{v:2, prices, inactive}`, `nutritipid-dishes` `{extras}` (admin-added dishes),
+  `nutritipid-dishmeta` `{v:2, edits}` (the 67 catalogue dishes by original name, so a rename keeps photos, prices and flags) and
+  `nutritipid-allergens` `{v:2, list}` (the `Allergy` table, the same list `ProfileController` validates against).
+  Switched-off dishes are in `inactive`, so the planner and assistant skip them as before. `board.js` is read-only now.
+  The bridge also deletes the old `nutritipid-usermeta`, `-deactivated`, `-deleted` and `-pricehistory` keys.
+- Live sessions: `SecurityStampValidatorOptions.ValidationInterval` is one minute, role changes, deactivate and delete all
+  call `UserManager.UpdateSecurityStampAsync`, and `Services/SessionGuard.cs` (chained into the cookie's `OnValidatePrincipal`)
+  signs out any account that is inactive or removed on its next request. A changed role applies at the next sign-in.
+- No schema change, no migration. Tests: `tests/NutriTipid.Tests/BoardRulesTests.cs` and `AccountRulesTests.cs` (pure rules).
+  Static check: `python3 NutriTipid.Web/tools/verify_step4.py`.
+- Known limits: a deleted account keeps its email, so that email cannot sign up again; custom student foods
+  (`nutritipid-foods`), the clinic access log writes and the clinic patient list are still client-side (step 6 and later).
+
 ## Still client-side (localStorage) - Phase 2 work
 
 localStorage keys in use: `nutritipid-theme`, `-profile`, `-account`, `-first`, `-onboard`, `-planner`, `-intake`, `-weight`,
-`-allergens`, `-dishes`, `-dishmeta`, `-foods`, `-priceboard`, `-pricehistory`, `-usermeta`, `-deactivated`, `-deleted`,
-`-accesslog` (all prefixed `nutritipid`). `nutritipid-legal` is a postMessage type, not storage.
+`-allergens`, `-dishes`, `-dishmeta`, `-foods`, `-priceboard` (these four board keys are now mirrored from the database by the bridge),
+`-accesslog` (all prefixed `nutritipid`). `-pricehistory`, `-usermeta`, `-deactivated` and `-deleted` are gone. `nutritipid-legal` is a postMessage type, not storage.
 
 Everything below lives in the browser only and needs a real backend, database and authentication:
 
@@ -130,7 +175,7 @@ Everything below lives in the browser only and needs a real backend, database an
 - `nutritipid-account` - name, email, member-since.
 - The mock session / role (student, clinic, admin) used by login, signup and `theme.js` to route the logo and guard pages.
 - Meal plan, diary / meal log, weight entries and targets (planner, dashboard, progress).
-- Food and price board data (`board.js`, `foods.js`, admin board edits) and the admin console's user and audit lists.
+- (Done in step 4) Food and price board edits and the admin console's account and audit lists are in the database; `foods.js` stays as the static catalogue the pages start from.
 - Clinic patient list and reports (`clinic.js`), consent flags.
 - Sign-up, login and forgot-password are real now (Identity). There is still no email service: the reset key shows on the page.
 - The assistant (`assistant.js`) answers from local data only.

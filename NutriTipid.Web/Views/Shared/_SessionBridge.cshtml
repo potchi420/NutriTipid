@@ -4,21 +4,34 @@
 @using NutriTipid.Web.Data
 @using NutriTipid.Web.Data.Entities
 @using NutriTipid.Web.Models
+@using NutriTipid.Web.Services
 @inject UserManager<AppUser> Users
 @inject AppDbContext Db
+@inject FoodBoardService Board
 @{
     // Bridge for the pages that still run on localStorage (until they move to the database).
     // The server session is the gate. This only mirrors who is signed in into the key the page scripts read.
     // "null" = nobody signed in (drop stale keys), "undefined" = could not tell (touch nothing).
     var accountJson = "undefined";
     var profileJson = "undefined";
+    var boardJson = "undefined";
     if (User.Identity?.IsAuthenticated != true)
     {
         accountJson = "null";
         profileJson = "null";
+        boardJson = "null";
     }
     else
     {
+        // The food and price board from the database, in the localStorage shapes board.js reads.
+        try
+        {
+            boardJson = JsonSerializer.Serialize(await Board.GetClientBoardAsync(), FoodBoardService.ClientJson);
+        }
+        catch (Exception)
+        {
+            boardJson = "undefined";
+        }
         try
         {
             var me = await Users.GetUserAsync(User);
@@ -103,6 +116,28 @@
       role: server.role,
       onboarded: !!(server.onboarded || (same && old.onboarded))
     }));
+  } catch (e) {}
+})();
+</script>
+<script>
+/* Session bridge, food board: the admin's board lives in the database now. Mirror it into the keys board.js reads
+   (priceboard, dishes, dishmeta, allergens) and drop the old admin keys that no longer mean anything. */
+(function () {
+  var board = @Html.Raw(boardJson);
+  var KEYS = {
+    priceboard: "nutritipid-priceboard",
+    dishes: "nutritipid-dishes",
+    dishmeta: "nutritipid-dishmeta",
+    allergens: "nutritipid-allergens"
+  };
+  var OLD = ["nutritipid-usermeta", "nutritipid-deactivated", "nutritipid-deleted", "nutritipid-pricehistory"];
+  try {
+    OLD.forEach(function (k) { localStorage.removeItem(k); });
+    if (board === undefined) return;
+    Object.keys(KEYS).forEach(function (name) {
+      if (board === null || !board[name]) localStorage.removeItem(KEYS[name]);
+      else localStorage.setItem(KEYS[name], JSON.stringify(board[name]));
+    });
   } catch (e) {}
 })();
 </script>

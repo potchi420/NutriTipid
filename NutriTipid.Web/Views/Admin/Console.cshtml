@@ -94,75 +94,75 @@
 </section>
 @section Scripts {
 <script src="~/assets/js/clinic.js"></script>
-<script src="~/assets/js/board.js"></script>
 <script>
-/* Admin console prototype: accounts with soft deactivation plus the
-   read-only audit trails, one workspace like the paper's admin port. */
+/* Admin console: accounts with soft deactivation plus the read-only
+   audit trails, one workspace like the paper's admin port. The roster,
+   roles and trails come from the database. */
 (function () {
   "use strict";
-  var B = window.NutriTipidBoard;
-  var C = window.NutriTipidClinic;
-  var ADMIN = "admin@@example.com";
   var FALLBACK = ["#8A6D1B", "#3E8E7E", "#7A4A21", "#4C7A45", "#2E7D5B", "#A34A24"];
   var PAGE = 8;
   var state = { q: "", page: 1 };
 
-  var USERS = [
-    { name: "Maria Santos", email: "maria@@example.com", role: "Student" },
-    { name: "Juan Dela Cruz", email: "juan@@example.com", role: "Student" },
-    { name: "Andrea Lim", email: "andrea@@example.com", role: "Student" },
-    { name: "Carla Mendez", email: "carla@@example.com", role: "Student" },
-    { name: "Bea Torres", email: "bea@@example.com", role: "Student" },
-    { name: "Nico Reyes", email: "nico@@example.com", role: "Student" },
-    { name: "Liza Santos", email: "liza@@example.com", role: "Student" },
-    { name: "Marco Reyes", email: "marco@@example.com", role: "Student" },
-    { name: "University Clinic", email: "clinic@@example.com", role: "Clinic viewer" },
-    { name: "Administrator", email: ADMIN, role: "Admin" }
-  ];
+  /* accounts as the server last sent them, removed ones left out */
+  var accounts = [];
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  /* POST/GET JSON with the antiforgery token in the header. Always resolves to an { ok, message, field, data } object. */
+  function api(method, url, body) {
+    var tokenEl = document.querySelector('input[name="__RequestVerificationToken"]');
+    var opts = {
+      method: method,
+      credentials: "same-origin",
+      headers: {
+        "Accept": "application/json",
+        "RequestVerificationToken": tokenEl ? tokenEl.value : ""
+      }
+    };
+    if (body !== undefined) {
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(body);
+    }
+    return fetch(url, opts).then(function (res) {
+      return res.json().catch(function () { return { ok: false, message: "Something went wrong. Try again." }; });
+    }).catch(function () {
+      return { ok: false, message: "Could not reach the server. Check your connection and try again." };
+    });
+  }
+  /* "Sep 22, 10:05 AM" in the viewer's own time zone */
+  function stampTime(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    var h12 = d.getHours() % 12 || 12;
+    return MONTHS[d.getMonth()] + " " + d.getDate() + ", " + h12 + ":" + ("0" + d.getMinutes()).slice(-2) + (d.getHours() < 12 ? " AM" : " PM");
+  }
+  function since(iso) {
+    var d = new Date(iso);
+    return isNaN(d.getTime()) ? "" : MONTHS[d.getMonth()] + " " + d.getFullYear();
+  }
   var userListEl = document.getElementById("userList");
   var userCountEl = document.getElementById("userCount");
   var userSearchEl = document.getElementById("userSearch");
   var userPagerEl = document.getElementById("userPager");
 
   function accountList() {
-    var meta = editMeta();
-    var deleted = buried();
-    var base = USERS.slice();
-    var acc = null;
-    try { acc = JSON.parse(localStorage.getItem("nutritipid-account") || "null"); } catch (e) {}
-    if (acc && acc.email && !USERS.some(function (u) { return u.email === acc.email; })) {
-      base.push({ name: acc.name || "Member", email: acc.email, role: acc.role === "clinic" ? "Clinic viewer" : "Student" });
+    return accounts;
+  }
+  /* take a fresh roster from a response; deleted accounts drop off entirely */
+  function takeAccounts(res) {
+    if (res && res.ok && Array.isArray(res.data)) {
+      accounts = res.data.filter(function (u) { return !u.removed; }).map(function (u) {
+        return { key: u.email, id: u.id, name: u.name, email: u.email, role: u.role, active: u.active, self: u.self, since: u.createdAt };
+      });
     }
-    var out = [];
-    base.forEach(function (u) {
-      /* deleted accounts drop off the roster entirely */
-      if (deleted.indexOf(u.email) >= 0) return;
-      /* edits ride an overlay keyed by the original email, so a renamed
-         account keeps its deactivate flag and history entries just like
-         the dish records do */
-      var m = meta[u.email] || {};
-      out.push({ key: u.email, name: u.name, email: u.email, role: m.role || u.role });
+    return res;
+  }
+  function loadAccounts() {
+    return api("GET", "/api/admin/accounts").then(function (res) {
+      takeAccounts(res);
+      renderUsers();
+      if (!res.ok) userCountEl.textContent = res.message;
     });
-    return out;
-  }
-
-  function readJson(key, fallback) {
-    try {
-      var v = JSON.parse(localStorage.getItem(key) || "null");
-      if (v !== null && typeof v === "object") return v;
-    } catch (e) {}
-    return fallback;
-  }
-  /* account edits ride the same overlay idea as the dish records:
-     keyed by the original email so renames never detach the flags
-     and history rows */
-  function editMeta() { return readJson("nutritipid-usermeta", {}); }
-  function buried() {
-    var d = readJson("nutritipid-deleted", []);
-    return Array.isArray(d) ? d : [];
-  }
-  function buryStore(key, val) {
-    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
   }
 
   function matches(u) {
@@ -207,9 +207,6 @@
   }
 
   function renderUsers() {
-    var off = B.deactivated();
-    var acc = null;
-    try { acc = JSON.parse(localStorage.getItem("nutritipid-account") || "null"); } catch (e) {}
     var all = accountList();
     var pool = all.filter(matches);
     var pages = Math.max(1, Math.ceil(pool.length / PAGE));
@@ -225,8 +222,8 @@
       return;
     }
     pool.slice((state.page - 1) * PAGE, state.page * PAGE).forEach(function (u) {
-      var active = off.indexOf(u.key) < 0;
-      var self = !!(acc && acc.email === u.key && acc.role === "admin");
+      var active = u.active;
+      var self = !!u.self;
       var row = document.createElement("div");
       row.className = "meal is-user" + (active ? "" : " is-off");
       var code = 0;
@@ -241,7 +238,7 @@
       strong.textContent = u.name;
       who.appendChild(strong);
       var meta = document.createElement("span");
-      meta.textContent = u.email + " \u00B7 Member since Sep 2026";
+      meta.textContent = u.email + " \u00B7 Member since " + since(u.since);
       who.appendChild(meta);
       var pill = document.createElement("span");
       pill.className = "board-pill" + (u.role === "Student" ? " is-on" : "");
@@ -263,8 +260,12 @@
       stateBtn.setAttribute("aria-label", (active ? "Deactivate " : "Activate ") + u.name);
       if (self) stateBtn.disabled = true;
       stateBtn.addEventListener("click", function () {
-        B.toggleDeactivated(u.key);
-        renderUsers();
+        stateBtn.disabled = true;
+        api("POST", "/api/admin/accounts/" + u.id + "/active", { active: !u.active }).then(function (res) {
+          takeAccounts(res);
+          renderUsers();
+          if (!res.ok) userCountEl.textContent = res.message;
+        });
       });
       nums.appendChild(editBtn); nums.appendChild(stateBtn);
       row.appendChild(av); row.appendChild(who); row.appendChild(nums);
@@ -274,7 +275,7 @@
     if (state.q) {
       userCountEl.textContent = pool.length + " of " + all.length + " accounts match.";
     } else {
-      var activeCount = all.filter(function (u) { return off.indexOf(u.email) < 0; }).length;
+      var activeCount = all.filter(function (u) { return u.active; }).length;
       userCountEl.textContent = all.length + " accounts \u00B7 " + activeCount + " active.";
     }
     renderPager(pages);
@@ -285,14 +286,12 @@
     state.page = 1;
     renderUsers();
   });
-  renderUsers();
 
   /* Price history: the full trail, newest first. */
-  function renderHistory() {
+  function renderHistory(h) {
     var box = document.getElementById("historyList");
     var tally = document.getElementById("historyTally");
     box.innerHTML = "";
-    var h = window.NutriTipidBoard.history();
     if (!h.length) {
       var none = document.createElement("p");
       none.className = "report-note";
@@ -308,20 +307,18 @@
       left.textContent = en.food + " \u00B7 P" + (en.old === null ? "\u2014" : en.old) + " \u2192 P" + en.new + " \u00B7 by " + en.by;
       var right = document.createElement("span");
       right.className = "tabular";
-      right.textContent = en.at;
+      right.textContent = stampTime(en.at);
       line.appendChild(left); line.appendChild(right);
       box.appendChild(line);
     });
     tally.textContent = h.length + " on record.";
   }
-  renderHistory();
 
   /* Access log: the clinic's views, audited here. */
-  function renderAccess() {
+  function renderAccess(recent) {
     var box = document.getElementById("accessList");
     var tally = document.getElementById("accessTally");
     box.innerHTML = "";
-    var recent = C ? C.recentLog() : [];
     if (!recent.length) {
       var none = document.createElement("p");
       none.className = "report-note";
@@ -337,13 +334,19 @@
       left.textContent = en.patient + " \u00B7 " + en.action + " \u00B7 by " + en.viewer;
       var right = document.createElement("span");
       right.className = "tabular";
-      right.textContent = en.at;
+      right.textContent = stampTime(en.at);
       line.appendChild(left); line.appendChild(right);
       box.appendChild(line);
     });
     tally.textContent = recent.length + " on record.";
   }
-  renderAccess();
+  function loadLogs() {
+    return api("GET", "/api/admin/logs").then(function (res) {
+      var d = res && res.ok && res.data ? res.data : { priceHistory: [], access: [] };
+      renderHistory(d.priceHistory || []);
+      renderAccess(d.access || []);
+    });
+  }
 
   /* the edit and delete modals run on the shared sheet chrome */
   var userSheet = document.getElementById("userSheet");
@@ -443,11 +446,17 @@
   document.getElementById("userClose").addEventListener("click", closeEdit);
   userScrim.addEventListener("click", closeEdit);
   document.getElementById("userSave").addEventListener("click", function () {
-    var meta = editMeta();
-    meta[editKey] = { role: userRole.value };
-    buryStore("nutritipid-usermeta", meta);
-    closeEdit();
-    renderUsers();
+    var u = accountList().filter(function (a) { return a.key === editKey; })[0];
+    if (!u) { closeEdit(); return; }
+    var saveBtn = document.getElementById("userSave");
+    saveBtn.disabled = true;
+    api("POST", "/api/admin/accounts/" + u.id + "/role", { role: userRole.value }).then(function (res) {
+      saveBtn.disabled = false;
+      if (!res.ok) { userErr.textContent = res.message; return; }
+      takeAccounts(res);
+      closeEdit();
+      renderUsers();
+    });
   });
   document.getElementById("userDelete").addEventListener("click", function () {
     var u = accountList().filter(function (a) { return a.key === editKey; })[0];
@@ -463,17 +472,25 @@
   delScrim.addEventListener("click", closeDelete);
   document.getElementById("delNo").addEventListener("click", closeDelete);
   document.getElementById("delYes").addEventListener("click", function () {
-    var gone = buried();
-    if (gone.indexOf(editKey) < 0) gone.push(editKey);
-    buryStore("nutritipid-deleted", gone);
-    closeDelete();
-    renderUsers();
+    var u = accountList().filter(function (a) { return a.key === editKey; })[0];
+    if (!u) { closeDelete(); return; }
+    var yes = document.getElementById("delYes");
+    yes.disabled = true;
+    api("POST", "/api/admin/accounts/" + u.id + "/remove").then(function (res) {
+      yes.disabled = false;
+      if (!res.ok) { document.getElementById("delText").textContent = res.message; return; }
+      takeAccounts(res);
+      closeDelete();
+      renderUsers();
+    });
   });
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
     if (userSheet.classList.contains("is-open")) closeEdit();
     if (delSheet.classList.contains("is-open")) closeDelete();
   });
+  loadAccounts();
+  loadLogs();
 })();
 </script>
 @await Html.PartialAsync("_AdminTabBar")
