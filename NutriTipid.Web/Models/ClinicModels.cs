@@ -26,7 +26,7 @@ public class ClinicPatientRow
     public string[]? BmiCat { get; set; }
     public double? LatestKg { get; set; }
     /// <summary>Latest logged week, null when nothing is planned or logged.</summary>
-    public ClinicSummary? Summary { get; set; }
+    public WeekStats? Summary { get; set; }
 }
 
 public class ClinicReportDto
@@ -59,7 +59,7 @@ public class ClinicWeight
 public class ClinicWeek
 {
     public string Label { get; set; } = string.Empty;
-    public ClinicSummary? Summary { get; set; }
+    public WeekStats? Summary { get; set; }
     public List<ClinicPlanDay> Plan { get; set; } = new();
 }
 

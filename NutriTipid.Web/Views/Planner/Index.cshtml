@@ -15,11 +15,11 @@
   <a class="back-link" href="/profiler">&larr; Back to profile</a>
   <div class="plan-top">
     <div>
-      <h1 id="planTitle">Your week on P100 a day.</h1>
+      <h1 id="planTitle">Your week.</h1>
       <p class="auth-sub">Seven days around your pesos per day.</p>
     </div>
     <div class="plan-top-side">
-      <div class="profile-chip tabular" id="profileChip">P100 a day &middot; <a href="/profiler">Set yours</a></div>
+      <div class="profile-chip tabular" id="profileChip"><a href="/profiler">Your profile</a></div>
       <p class="form-note is-hidden" id="avoidNote"></p>
     </div>
   </div>
@@ -50,8 +50,8 @@
           <div class="diary-tabs" role="tablist" aria-label="Days of the week" id="dayTabs"></div>
           <div id="planMeals"></div>
           <div class="diary-foot flex flex-wrap items-center justify-between">
-            <span>Day total <b id="planTotal">P0</b><span class="over-bud tabular is-hidden" id="planOver"></span></span>
-            <span class="muted tabular" id="planKcal">0 kcal</span>
+            <span>Day total <b id="planTotal">&mdash;</b><span class="over-bud tabular is-hidden" id="planOver"></span></span>
+            <span class="muted tabular" id="planKcal"></span>
           </div>
         </div>
         <p class="form-note is-hidden" id="packedNote"></p>
@@ -59,8 +59,8 @@
       <div class="plan-stack plan-stack-a">
         <div class="panel">
           <h2>Week spend</h2>
-          <div class="summary-num tabular" id="weekSpend">P0</div>
-          <p class="summary-label tabular" id="weekBudget">of P700 budget</p>
+          <div class="summary-num tabular" id="weekSpend">&mdash;</div>
+          <p class="summary-label tabular" id="weekBudget">of your budget</p>
           <div class="bar" style="margin-top:12px"><i class="g" id="weekBar" style="width:0%"></i></div>
         </div>
         <div class="panel day-spend-panel">
@@ -70,7 +70,7 @@
       </div>
       <section class="panel day-nutri" id="dayNutri" aria-labelledby="dnTitle">
         <h2 id="dnTitle">Day nutrition</h2>
-        <div class="summary-num tabular" id="dnScore">0</div>
+        <div class="summary-num tabular" id="dnScore">&mdash;</div>
         <p class="summary-label" id="dnScoreLabel">FNRI score for the day, out of 100</p>
         <div id="dnEnergy" class="dn-block"></div>
         <div class="dn-block">
@@ -87,7 +87,7 @@
       <div class="plan-stack plan-stack-b">
         <div class="panel">
           <h2>FNRI score</h2>
-          <div class="summary-num tabular" id="fnriScore">0</div>
+          <div class="summary-num tabular" id="fnriScore">&mdash;</div>
           <p class="summary-label">weekly average, out of 100</p>
           <div class="bar" style="margin-top:12px"><i class="y" id="fnriBar" style="width:0%"></i></div>
           <p class="summary-label" id="fnriWeak"></p>

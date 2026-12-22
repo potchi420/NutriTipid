@@ -155,7 +155,7 @@ public class ProfileController : Controller
         // activity level, matched by multiplier
         var factor = NutritionService.ParseFloat(req.Activity);
         var levels = await _db.ActivityLevels.AsNoTracking().ToListAsync();
-        var level = levels.FirstOrDefault(l => !double.IsNaN(factor) && Math.Abs((double)l.Factor - factor) < 0.0001);
+        var level = levels.FirstOrDefault(l => !double.IsNaN(factor) && Math.Abs((double)ProfileMapper.ExactFactor(l.Factor) - factor) < 0.0001);
         if (level == null)
         {
             return Json(ProfileResult.Fail("Pick a weekly activity from the list.", "activity"));

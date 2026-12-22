@@ -15,7 +15,7 @@
     <form id="loginForm" novalidate>
       @Html.AntiForgeryToken()
       <label class="auth-label" for="email">Email address</label>
-      <input class="auth-input" id="email" name="email" type="email" value="maria@@example.com" autocomplete="email" required>
+      <input class="auth-input" id="email" name="email" type="email" placeholder="you@@example.com" autocomplete="email" required>
 
       <label class="auth-label" for="password">Password</label>
       <div class="password-wrap">

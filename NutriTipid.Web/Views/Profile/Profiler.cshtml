@@ -14,21 +14,21 @@
   <p class="auth-sub">Body metrics, budget, and health notes in one place.</p>
 
   <div class="profile-head">
-    <span class="profile-avatar" id="accAvatar" aria-hidden="true">MS</span>
+    <span class="profile-avatar" id="accAvatar" aria-hidden="true"></span>
     <div class="profile-id">
-      <strong id="accName">Maria Santos</strong>
-      <span id="accMeta">maria@@example.com &middot; Student &middot; Member since Sep 2026</span>
+      <strong id="accName"></strong>
+      <span id="accMeta"></span>
     </div>
   </div>
 
   <div class="profile-facts facts-2 tabular">
     <div class="fact">
       <span>Latest weight</span>
-      <div class="fact-num"><b id="factWeight">55 kg</b></div>
+      <div class="fact-num"><b id="factWeight">&mdash;</b></div>
     </div>
     <div class="fact">
       <span>Pesos per day</span>
-      <div class="fact-num"><b id="factBudget">P100</b></div>
+      <div class="fact-num"><b id="factBudget">&mdash;</b></div>
     </div>
   </div>
 
@@ -184,19 +184,19 @@
     return fallback;
   }
 
-  /* Identity: saved by signup, sample fallback otherwise. */
-  var acc = readJson("nutritipid-account", { name: "Maria Santos", email: "maria@@example.com", since: "2026-09-19" });
+  /* Identity: the signed-in account, mirrored by the session bridge. */
+  var acc = readJson("nutritipid-account", {});
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var nameInit = (acc.name || "").trim().split(/\s+/);
   var initials = (nameInit.length > 1 ? nameInit[0][0] + nameInit[1][0] : nameInit[0] ? nameInit[0].slice(0, 2) : "?").toUpperCase();
   document.getElementById("accAvatar").textContent = initials;
-  document.getElementById("accName").textContent = acc.name || "Maria Santos";
-  var sinceTxt = "Member since Sep 2026";
+  document.getElementById("accName").textContent = acc.name || "";
+  var sinceTxt = "";
   if (acc.since) {
     var d = new Date(acc.since + "T00:00:00");
     if (!isNaN(d.getTime())) sinceTxt = "Member since " + MONTHS[d.getMonth()] + " " + d.getFullYear();
   }
-  document.getElementById("accMeta").textContent = (acc.email || "maria@@example.com") + " \u00B7 Student \u00B7 " + sinceTxt;
+  document.getElementById("accMeta").textContent = [acc.email, "Student", sinceTxt].filter(Boolean).join(" \u00B7 ");
 
   /* Saved profile optional: same shape storage planners read. */
   var saved = readJson("nutritipid-profile", null);

@@ -265,6 +265,8 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>
             e.Property(x => x.Servings).HasPrecision(6, 2);
             e.Property(x => x.ActualCost).HasPrecision(8, 2);
             e.HasIndex(x => new { x.UserId, x.LogDate });
+            // one record per planned item a day, so a double tap cannot count a meal twice
+            e.HasIndex(x => new { x.UserId, x.LogDate, x.PlanSlot, x.FoodId }).IsUnique().HasFilter("\"PlanSlot\" IS NOT NULL");
             e.HasOne(x => x.User).WithMany(u => u.IntakeLogs)
                 .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.MealType).WithMany(m => m.IntakeLogs)

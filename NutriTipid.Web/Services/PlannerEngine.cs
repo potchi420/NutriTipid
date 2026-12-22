@@ -279,6 +279,15 @@ public class PlannerEngine
         }
 
         PackedBreakfast = new PlannerMeal { Name = "Breakfast from home", Dot = "B", Color = "#5F6F65", Packed = true, Assumed = true };
+        PackedBreakfast.N = HomeBreakfast(refs);
+        PackedMeal = new PlannerMeal { Name = "Packed from home", Dot = "B", Color = "#5F6F65", Packed = true, Empty = true };
+
+        BuildPools();
+    }
+
+    /// <summary>The estimate for a breakfast eaten at home: a quarter of the day's references.</summary>
+    public static PlannerNutrients HomeBreakfast(PdriRefs refs)
+    {
         var n = new PlannerNutrients
         {
             Kcal = JsRound(refs.Kcal * BfastShare),
@@ -290,10 +299,7 @@ public class PlannerEngine
         };
         n.Carbs = JsRound((n.Kcal - n.Protein * 4) * 0.7 / 4 * 10) / 10;
         n.Fat = JsRound((n.Kcal - n.Protein * 4) * 0.3 / 9 * 10) / 10;
-        PackedBreakfast.N = n;
-        PackedMeal = new PlannerMeal { Name = "Packed from home", Dot = "B", Color = "#5F6F65", Packed = true, Empty = true };
-
-        BuildPools();
+        return n;
     }
 
     /// <summary>The script's budget: the saved one rounded when it is at least 50, else 100.</summary>

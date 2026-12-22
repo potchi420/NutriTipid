@@ -83,7 +83,7 @@
     document.getElementById("statSharingCap").textContent = "students consented to read-only sharing";
     var within = consented.filter(function (p) { return p.summary && p.summary.budgetPct === 100; }).length;
     document.getElementById("statWithin").textContent = within + " of " + consented.length;
-    document.getElementById("statWithinCap").textContent = "stayed in budget all 7 days last week";
+    document.getElementById("statWithinCap").textContent = "within budget on every logged day of their latest week";
     var normal = consented.filter(function (p) { return p.bmiCat && p.bmiCat[1] === "is-ok"; }).length;
     document.getElementById("statBmi").textContent = normal + " of " + consented.length;
     document.getElementById("statBmiCap").textContent = "in the normal bmi range";

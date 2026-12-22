@@ -57,6 +57,21 @@ public class IntakeController : Controller
         return req == null ? Task.FromResult(Failed()) : RunAsync(id => _intake.AddAsync(id, req));
     }
 
+    /// <summary>Record planned meals of a day as eaten (one slot, or all).</summary>
+    [HttpPost("api/intake/confirm")]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> Confirm([FromBody] ConfirmRequest? req)
+    {
+        return req == null ? Task.FromResult(Failed()) : RunAsync(id => _intake.ConfirmAsync(id, req));
+    }
+
+    [HttpPost("api/intake/unconfirm")]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> Unconfirm([FromBody] ConfirmRequest? req)
+    {
+        return req == null ? Task.FromResult(Failed()) : RunAsync(id => _intake.UnconfirmAsync(id, req));
+    }
+
     [HttpPost("api/intake/{logId:int}/remove")]
     [ValidateAntiForgeryToken]
     public Task<IActionResult> Remove(int logId)

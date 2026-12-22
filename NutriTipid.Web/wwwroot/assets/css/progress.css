@@ -92,6 +92,13 @@
 .legend[hidden] {
   display: none;
 }
+.dot-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 99px;
+  margin-right: 6px;
+}
 .key-line {
   display: inline-block;
   width: 18px;

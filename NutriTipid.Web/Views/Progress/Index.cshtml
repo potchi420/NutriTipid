@@ -19,23 +19,23 @@
   <div class="stat-grid">
     <div class="panel stat">
       <h2>Current weight</h2>
-      <div class="stat-num tabular" id="statCurrent">69.8kg</div>
-      <p class="stat-cap tabular" id="statCurrentCap">Latest entry Sep 29</p>
+      <div class="stat-num tabular" id="statCurrent">&mdash;</div>
+      <p class="stat-cap tabular" id="statCurrentCap"></p>
     </div>
     <div class="panel stat">
       <h2>Change</h2>
-      <div class="stat-num tabular" id="statChange">-2.7kg</div>
-      <p class="stat-cap" id="statChangeCap">Since Sep 1</p>
+      <div class="stat-num tabular" id="statChange">&mdash;</div>
+      <p class="stat-cap" id="statChangeCap"></p>
     </div>
     <div class="panel stat">
       <h2>Meal adherence</h2>
-      <div class="stat-num tabular" id="statMeal">90%</div>
-      <p class="stat-cap" id="capMeal">19 of 21 meals as planned</p>
+      <div class="stat-num tabular" id="statMeal">&mdash;</div>
+      <p class="stat-cap" id="capMeal"></p>
     </div>
     <div class="panel stat">
       <h2>Budget adherence</h2>
-      <div class="stat-num tabular" id="statBudget">86%</div>
-      <p class="stat-cap tabular" id="capBudget">6 of 7 days within P100</p>
+      <div class="stat-num tabular" id="statBudget">&mdash;</div>
+      <p class="stat-cap tabular" id="capBudget"></p>
     </div>
   </div>
 
@@ -52,21 +52,23 @@
       <p class="verdict" id="weightCall" role="status"></p>
       <p class="verdict" id="weightNote"></p>
       <button type="button" class="btn btn-primary btn-sm note-action is-hidden" id="weightAction">Switch goal to Hold</button>
-      <p class="verdict" id="weightVerdict">Down 2.7kg since Sep 1. Steady pace.</p>
+      <p class="verdict" id="weightVerdict"></p>
       <div class="weigh-list" id="weighRows"></div>
       <div class="weigh-foot">
-        <span>Entries <b id="weighCount" class="tabular">5</b></span>
-        <span class="muted tabular" id="weighRange">Sep 1 to Sep 29</span>
+        <span>Entries <b id="weighCount" class="tabular">0</b></span>
+        <span class="muted tabular" id="weighRange"></span>
       </div>
     </section>
 
     <section class="panel" aria-label="FNRI score and micros">
       <h2>FNRI score</h2>
-      <div class="summary-num tabular">82%</div>
-      <p class="summary-label">weekly average</p>
-      <div class="bar" style="margin-top:12px"><i class="y" style="width:82%"></i></div>
+      <div class="summary-num tabular" id="fnriNum">&mdash;</div>
+      <p class="summary-label">weekly average, out of 100</p>
+      <div class="bar" style="margin-top:12px"><i class="y" id="fnriBar" style="width:0%"></i></div>
       <div id="microRows"></div>
-      <p class="verdict">Share of daily RENI across micros. Vitamin A leads, iron lags.</p>
+      <p class="verdict">Share of daily PDRI, averaged over logged days.</p>
+      <p class="verdict" id="microNote"></p>
+      <p class="verdict" id="dataNote"></p>
       <p style="margin:14px 0 0"><a href="/dashboard" class="text-link">View micros today</a></p>
     </section>
 
@@ -97,14 +99,14 @@
 
       <section class="panel" aria-label="Toward your target">
         <h2>Toward your target</h2>
-        <div class="summary-num tabular" id="goalPct">21%</div>
-        <p class="summary-label tabular" id="goalLabel">of the way from 72.5kg to 57kg</p>
-        <div class="bar" style="margin-top:12px"><i class="g" id="goalBar" style="width:21%"></i></div>
+        <div class="summary-num tabular" id="goalPct">&mdash;</div>
+        <p class="summary-label tabular" id="goalLabel"></p>
+        <div class="bar" style="margin-top:12px"><i class="g" id="goalBar" style="width:0%"></i></div>
         <div class="meter" style="margin-top:18px">
-          <div class="top"><span>Pace this month</span><span class="tabular" id="paceVal">0.7kg</span></div>
-          <div class="bar"><i class="y" id="paceBar" style="width:60%"></i></div>
+          <div class="top"><span>Pace this month</span><span class="tabular" id="paceVal">&mdash;</span></div>
+          <div class="bar"><i class="y" id="paceBar" style="width:0%"></i></div>
         </div>
-        <p class="verdict" id="paceNote">Steady loss. Keep protein on plan to hold muscle.</p>
+        <p class="verdict" id="paceNote"></p>
       </section>
     </div>
   </div>
@@ -113,7 +115,7 @@
     <section class="panel" aria-label="Four week adherence trend">
       <h2>4-Week Adherence Trend</h2>
       <div class="chart-holder">
-        <svg id="trendChart" class="chart-svg" viewBox="0 0 560 260" role="img" aria-label="Meal and budget adherence for week 1 to week 4"></svg>
+        <svg id="trendChart" class="chart-svg" viewBox="0 0 560 260" role="img" aria-label="Meal and budget adherence over the last four weeks"></svg>
       </div>
       <div class="legend">
         <span><i class="dot-key" style="background:var(--primary)"></i>Meal Adherence</span>
@@ -123,41 +125,41 @@
 
     <section class="panel" aria-label="Calorie balance">
       <h2>Calorie balance</h2>
-      <div class="summary-num tabular" id="balAvg">1,574</div>
-      <p class="summary-label tabular" id="balLabel">avg. intake vs 1,500 target</p>
-      <div class="bar" style="margin-top:12px"><i class="g" id="balBar" style="width:100%"></i></div>
+      <div class="summary-num tabular" id="balAvg">&mdash;</div>
+      <p class="summary-label tabular" id="balLabel"></p>
+      <div class="bar" style="margin-top:12px"><i class="g" id="balBar" style="width:0%"></i></div>
       <div class="meter" style="margin-top:18px">
-        <div class="top"><span>Days on target</span><span class="tabular" id="balDays">6 of 7</span></div>
-        <div class="bar"><i class="y" id="balDaysBar" style="width:86%"></i></div>
+        <div class="top"><span>Days on target</span><span class="tabular" id="balDays">&mdash;</span></div>
+        <div class="bar"><i class="y" id="balDaysBar" style="width:0%"></i></div>
       </div>
-      <p class="verdict" id="balNote">Within range on most days. Saturday runs high.</p>
+      <p class="verdict" id="balNote"></p>
     </section>
 
     <section class="panel" aria-label="Goal adherence">
       <h2>Goals</h2>
       <div class="meter">
-        <div class="top"><span>Calorie Goal Adherence</span><span class="tabular" id="goalCalNum">105%</span></div>
-        <div class="bar"><i class="g" id="goalCalBar" style="width:100%"></i></div>
-        <p class="meter-cap tabular" id="goalCalCap">1,574 avg. vs 1,500 target</p>
+        <div class="top"><span>Calorie Goal Adherence</span><span class="tabular" id="goalCalNum">&mdash;</span></div>
+        <div class="bar"><i class="g" id="goalCalBar" style="width:0%"></i></div>
+        <p class="meter-cap tabular" id="goalCalCap"></p>
       </div>
       <div class="meter">
-        <div class="top"><span>Budget Goal Adherence</span><span class="tabular" id="goalBudNum">86%</span></div>
-        <div class="bar"><i class="y" id="goalBudBar" style="width:86%"></i></div>
-        <p class="meter-cap tabular" id="goalBudCap">P98 avg. vs P100 target</p>
+        <div class="top"><span>Budget Goal Adherence</span><span class="tabular" id="goalBudNum">&mdash;</span></div>
+        <div class="bar"><i class="y" id="goalBudBar" style="width:0%"></i></div>
+        <p class="meter-cap tabular" id="goalBudCap"></p>
       </div>
       <div class="meter">
-        <div class="top"><span>Protein Target Hit</span><span class="tabular" id="goalProNum">86%</span></div>
-        <div class="bar"><i class="g" id="goalProBar" style="width:86%"></i></div>
-        <p class="meter-cap" id="goalProCap">6 of 7 days hit 60g &middot; avg 62g</p>
+        <div class="top"><span>Protein Target Hit</span><span class="tabular" id="goalProNum">&mdash;</span></div>
+        <div class="bar"><i class="g" id="goalProBar" style="width:0%"></i></div>
+        <p class="meter-cap" id="goalProCap"></p>
       </div>
     </section>
 
     <section class="panel sum-panel" aria-label="This week summary">
       <h2>This Week Summary</h2>
-      <p class="sum-meta tabular" id="swapLine">4 swaps accepted this week &middot; P28 kept in the plan.</p>
+      <p class="sum-meta tabular" id="swapLine"></p>
       <div class="sum-scroll">
         <div class="sum-head" aria-hidden="true">
-          <span>Day</span><span>Calories</span><span>Budget (P)</span><span>Protein</span><span>Adherence</span>
+          <span>Day</span><span>Calories</span><span>Budget (P)</span><span>Protein</span><span>Of target</span>
         </div>
         <div id="sumRows"></div>
       </div>
@@ -178,51 +180,22 @@
 </script>
 <script>
 /* Progress page: weight and adherence together. Weigh-ins live in the
-   database (/api/progress). The adherence, calorie and micro figures are
-   still the fixed sample pool below. */
+   database (/api/progress). Adherence, calorie and micro figures are computed
+   on the server (/api/stats, StatsService) from eaten meals only. */
 (function () {
   "use strict";
 
-  var POOL = {
-    weeks: [
-      { label: "Week 1", meal: 78, budget: 74 },
-      { label: "Week 2", meal: 81, budget: 80 },
-      { label: "Week 3", meal: 85, budget: 86 },
-      { label: "Week 4", meal: 90, budget: 86 }
-    ],
-    days: [
-      { day: "Mon", kcal: 1540, spent: 92, protein: 61 },
-      { day: "Tue", kcal: 1610, spent: 98, protein: 62 },
-      { day: "Wed", kcal: 1480, spent: 100, protein: 55 },
-      { day: "Thu", kcal: 1660, spent: 96, protein: 68 },
-      { day: "Fri", kcal: 1430, spent: 89, protein: 60 },
-      { day: "Sat", kcal: 1720, spent: 118, protein: 66 },
-      { day: "Sun", kcal: 1580, spent: 96, protein: 63 }
-    ],
-    kcalTarget: window.NutriTipid ? NutriTipid.kcalTarget() : 1500,
-    proteinTarget: 60,
-    mealsPlanned: 21,
-    mealsAsPlanned: 19,
-    swaps: { used: 4, saved: 28 },
-    targetKg: 57
-  };
   var STORE_KEY = "nutritipid-weight";
-
-  var budget = 100;
-  try {
-    var savedP = JSON.parse(localStorage.getItem("nutritipid-profile") || "null");
-    if (savedP && savedP.budget >= 50) budget = Math.round(savedP.budget);
-  } catch (e) {}
 
   /* Weigh-ins: the server's log, mirrored into localStorage on every page load. */
   function loadWeight() {
     try {
       var saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
       if (saved && Array.isArray(saved.entries) && saved.entries.length) {
-        return { targetKg: saved.targetKg || POOL.targetKg, entries: saved.entries };
+        return { targetKg: saved.targetKg || null, entries: saved.entries };
       }
     } catch (e) {}
-    return { targetKg: POOL.targetKg, entries: [] };
+    return { targetKg: null, entries: [] };
   }
   function saveWeight(data) {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) {}
@@ -249,8 +222,9 @@
 
   function renderTrend() {
     var svg = document.getElementById("trendChart");
-    var W = 560, H = 260, padL = 40, padR = 20, padT = 16, padB = 40;
-    var rows = POOL.weeks;
+    var W = 560, H = 260, padL = window.innerWidth < 640 ? 70 : 40, padR = 20, padT = 16, padB = 40;
+    var rows = stats ? stats.trend : [];
+    if (!rows.length) { svg.innerHTML = ""; return; }
     var gw = (W - padL - padR) / rows.length;
     var bw = 26;
     /* Same density rule as the weight chart: phones get fewer
@@ -270,10 +244,19 @@
     rows.forEach(function (r, i) {
       var cx = padL + gw * i + gw / 2;
       var bh = H - padT - padB;
-      var mh = bh * r.meal / 110;
-      var uh = bh * r.budget / 110;
-      svg.appendChild(el("rect", { x: cx - bw - 3, y: padT + bh - mh, width: bw, height: mh, rx: 3, "class": "bar-meal", style: "animation-delay:" + (i * 60) + "ms" }));
-      svg.appendChild(el("rect", { x: cx + 3, y: padT + bh - uh, width: bw, height: uh, rx: 3, "class": "bar-budget", style: "animation-delay:" + (i * 60 + 40) + "ms" }));
+      /* a week with nothing recorded says so instead of showing a 0% bar */
+      [[r.meal, cx - bw - 3, "bar-meal", 0], [r.budget, cx + 3, "bar-budget", 40]].forEach(function (b) {
+        if (b[0] === null) return;
+        var h = bh * b[0] / 110;
+        var rect = el("rect", { x: b[1], y: padT + bh - h, width: bw, height: h, rx: 3, "class": b[2], style: "animation-delay:" + (i * 60 + b[3]) + "ms" });
+        rect.appendChild(el("title", {}, r.label + ": " + b[0] + "%"));
+        svg.appendChild(rect);
+      });
+      if (r.meal === null && r.budget === null) {
+        var none = el("text", { x: cx, y: padT + bh - 8, "text-anchor": "middle", "class": "tick" }, "No data");
+        none.style.fontSize = tickFs + "px";
+        svg.appendChild(none);
+      }
       var lb = el("text", { y: H - 14, "class": "tick" }, r.label);
       lb.style.fontSize = tickFs + "px";
       lb.setAttribute("x", cx);
@@ -511,7 +494,7 @@
     if (p && (p.goal === "lose" || p.goal === "hold" || p.goal === "gain")) return p.goal;
     return "lose";
   }
-  /* Profile target first, the sample or saved target as fallback. */
+  /* Profile target first, then the saved one; null when there is none. */
   function currentTarget() {
     var p = readProfile();
     if (p && Number(p.targetKg) > 0) return Number(p.targetKg);
@@ -547,8 +530,9 @@
     var svg = document.getElementById("weightMini");
     var rows = sortedWeight();
     if (!rows.length) { renderNoWeight(svg); return; }
-    var goal = currentGoal();
     var target = currentTarget();
+    /* without a target there is nothing to head toward */
+    var goal = target > 0 ? currentGoal() : "hold";
     var fc = weightForecast(rows, goal, target);
     var plan = planInfo(rows, goal, target);
     var lastRow = rows[rows.length - 1];
@@ -751,9 +735,9 @@
     set("statCurrentCap", "No weigh-ins yet");
     set("statChange", "\u2014");
     set("statChangeCap", "");
-    set("goalPct", "0%");
+    set("goalPct", "\u2014");
     set("goalLabel", "log a weigh-in to start");
-    set("paceVal", "0.0kg");
+    set("paceVal", "\u2014");
     set("paceNote", "");
     set("weighCount", "0");
     set("weighRange", "");
@@ -781,7 +765,7 @@
   /* Take the server's log and keep the local copy the assistant reads. */
   function applyLog(data) {
     if (!data || !Array.isArray(data.entries)) return;
-    weightData = { targetKg: data.targetKg || POOL.targetKg, entries: data.entries };
+    weightData = { targetKg: data.targetKg || null, entries: data.entries };
     saveWeight(weightData);
   }
 
@@ -832,8 +816,8 @@
 
     document.getElementById("statCurrent").textContent = last.kg.toFixed(1) + "kg";
     document.getElementById("statCurrentCap").textContent = "Latest entry " + last.label;
-    document.getElementById("statChange").textContent = (change > 0 ? "+" : "") + change.toFixed(1) + "kg";
-    document.getElementById("statChangeCap").textContent = "Since " + first.label;
+    document.getElementById("statChange").textContent = rows.length === 1 ? "\u2014" : (change > 0 ? "+" : "") + change.toFixed(1) + "kg";
+    document.getElementById("statChangeCap").textContent = rows.length === 1 ? "Needs a second weigh-in" : "Since " + first.label;
     document.getElementById("goalPct").textContent = pct + "%";
     var tgt = String(Math.round(target * 10) / 10);
     document.getElementById("goalLabel").textContent = goal === "hold"
@@ -866,7 +850,18 @@
         ? "Steady gain. Keep protein on plan to build muscle."
         : "Steady loss. Keep protein on plan to hold muscle.";
     }
+    if (recent.length < 2) {
+      document.getElementById("paceVal").textContent = "\u2014";
+      document.getElementById("paceBar").style.width = "0%";
+      paceMsg = "Log another weigh-in to see your pace.";
+    }
     document.getElementById("paceNote").textContent = paceMsg;
+    if (!(target > 0)) {
+      document.getElementById("goalPct").textContent = "\u2014";
+      document.getElementById("goalLabel").textContent = "no target weight saved";
+      document.getElementById("goalBar").style.width = "0%";
+      document.getElementById("paceNote").textContent = "";
+    }
 
     var list = document.getElementById("weighRows");
     list.innerHTML = "";
@@ -892,117 +887,129 @@
     document.getElementById("weighRange").textContent = first.label + " to " + last.label;
   }
 
+  /* The computed figures: the server's copy, mirrored on page load. */
+  var stats = null;
+  try {
+    var savedStats = JSON.parse(localStorage.getItem("nutritipid-stats") || "null");
+    if (savedStats && Array.isArray(savedStats.days)) stats = savedStats;
+  } catch (e) {}
+
+  var DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  function put(id, text) { document.getElementById(id).textContent = text; }
+  function fill(id, v) { document.getElementById(id).style.width = Math.max(0, Math.min(100, v || 0)) + "%"; }
+  function dash(v, suffix) { return v === null || v === undefined ? "\u2014" : v + (suffix || ""); }
+  function num(n) { return Math.round(n).toLocaleString("en-US"); }
+  var NO_DAYS = "No days logged yet this week.";
+
   function renderStats() {
-    var d = POOL.days;
-    var n = d.length;
-    var i = 0;
-    var spend = 0, kcal = 0, prot = 0, within = 0;
-    for (i = 0; i < n; i++) {
-      spend += d[i].spent;
-      kcal += d[i].kcal;
-      prot += d[i].protein;
-      if (d[i].spent <= budget) within++;
-    }
-    var mealPct = Math.round(POOL.mealsAsPlanned / POOL.mealsPlanned * 100);
-    var budPct = Math.round(within / n * 100);
-    var kcalPct = Math.round(kcal / (n * POOL.kcalTarget) * 100);
-    var hits = 0;
-    for (i = 0; i < n; i++) if (d[i].protein >= POOL.proteinTarget) hits++;
-    var proPct = Math.round(hits / n * 100);
-    document.getElementById("statMeal").textContent = mealPct + "%";
-    document.getElementById("capMeal").textContent = POOL.mealsAsPlanned + " of " + POOL.mealsPlanned + " meals as planned";
-    document.getElementById("statBudget").textContent = budPct + "%";
-    document.getElementById("capBudget").textContent = within + " of " + n + " days within P" + budget;
-    document.getElementById("goalCalNum").textContent = kcalPct + "%";
-    document.getElementById("goalCalCap").textContent = Math.round(kcal / n).toLocaleString() + " avg. vs " + POOL.kcalTarget.toLocaleString() + " target";
-    document.getElementById("goalCalBar").style.width = Math.min(100, kcalPct) + "%";
-    document.getElementById("goalBudNum").textContent = budPct + "%";
-    document.getElementById("goalBudBar").style.width = budPct + "%";
-    document.getElementById("goalBudCap").textContent = "P" + Math.round(spend / n) + " avg. vs P" + budget + " target";
-    document.getElementById("goalProNum").textContent = proPct + "%";
-    document.getElementById("goalProBar").style.width = proPct + "%";
-    document.getElementById("goalProCap").textContent = hits + " of " + n + " days hit " + POOL.proteinTarget + "g \u00B7 avg " + Math.round(prot / n) + "g";
-    document.getElementById("swapLine").textContent = POOL.swaps.used + " swaps accepted this week \u00B7 P" + POOL.swaps.saved + " kept in the plan.";
+    if (!stats) return;
+    var w = stats.week, n = w.loggedDays, meals = w.meals;
+    put("statMeal", dash(meals.pct, "%"));
+    put("capMeal", !stats.firstPlanDate ? "No meal plan yet."
+      : meals.pct === null ? "Confirm a meal on the dashboard to start."
+      : meals.confirmed + " of " + meals.planned + " meals as planned");
+    put("statBudget", dash(w.budgetPct, "%"));
+    put("capBudget", w.budgetPct === null ? NO_DAYS
+      : w.withinBudget + " of " + n + " logged day" + (n === 1 ? "" : "s") + " within P" + stats.budget);
+
+    put("goalCalNum", dash(w.kcalPct, "%"));
+    fill("goalCalBar", w.kcalPct);
+    put("goalCalCap", w.kcalPct === null ? NO_DAYS : num(w.avgKcal) + " avg. vs " + num(stats.kcalTarget) + " target");
+    put("goalBudNum", dash(w.budgetPct, "%"));
+    fill("goalBudBar", w.budgetPct);
+    put("goalBudCap", w.avgSpend === null ? NO_DAYS : "P" + w.avgSpend + " avg. vs P" + stats.budget + " budget");
+    put("goalProNum", dash(w.proteinPct, "%"));
+    fill("goalProBar", w.proteinPct);
+    put("goalProCap", w.proteinPct === null ? NO_DAYS
+      : w.proteinHits + " of " + n + " day" + (n === 1 ? "" : "s") + " hit " + Math.round(stats.proteinTarget) + "g \u00B7 avg " + w.avgProtein + "g");
+
+    put("swapLine", stats.swapLine);
+    put("fnriNum", dash(w.fnri));
+    fill("fnriBar", w.fnri);
+    put("microNote", stats.microNote);
+    put("dataNote", w.missing ? stats.missingNote : "");
   }
 
   function renderRows() {
+    if (!stats) return;
     var box = document.getElementById("sumRows");
     box.innerHTML = "";
-    POOL.days.forEach(function (d) {
+    stats.days.forEach(function (day, i) {
+      var e = day.eaten;
+      var on = !day.future && e.logged;
       var row = document.createElement("div");
       row.className = "sum-row";
-      var adh = Math.round(d.kcal / POOL.kcalTarget * 100);
-      [["sum-day", d.day], ["tabular", d.kcal.toLocaleString() + " kcal"],
-       ["tabular", "P" + d.spent + " / P" + budget], ["tabular", d.protein + "g"]
+      [["sum-day", DAYS[i]], ["tabular", on ? num(e.kcal) + " kcal" : "\u2014"],
+       ["tabular", on ? "P" + e.spent + " / P" + stats.budget : "\u2014"],
+       ["tabular", on ? Math.round(e.protein) + "g" : "\u2014"]
       ].forEach(function (cell) {
         var s = document.createElement("span");
         s.className = cell[0];
         s.textContent = cell[1];
         row.appendChild(s);
       });
-      var pill = document.createElement("span");
-      pill.className = "pill tabular";
-      pill.textContent = adh + "%";
-      row.appendChild(pill);
+      var last = document.createElement("span");
+      if (on && e.kcalPct !== null) {
+        last.className = "pill tabular";
+        last.textContent = e.kcalPct + "%";
+      } else {
+        last.textContent = "\u2014";
+      }
+      row.appendChild(last);
       box.appendChild(row);
     });
   }
 
   function renderBalance() {
-    var d = POOL.days, n = d.length, kcal = 0, onTarget = 0;
-    for (var i = 0; i < n; i++) {
-      kcal += d[i].kcal;
-      if (Math.abs(d[i].kcal - POOL.kcalTarget) <= POOL.kcalTarget * 0.1) onTarget++;
-    }
-    var avg = Math.round(kcal / n);
-    var pct = Math.round(avg / POOL.kcalTarget * 100);
-    var onPct = Math.round(onTarget / n * 100);
-    document.getElementById("balAvg").textContent = avg.toLocaleString();
-    document.getElementById("balLabel").textContent = "avg. intake vs " +
-      POOL.kcalTarget.toLocaleString() + " target";
-    document.getElementById("balBar").style.width = Math.min(100, pct) + "%";
-    document.getElementById("balDays").textContent = onTarget + " of " + n;
-    document.getElementById("balDaysBar").style.width = onPct + "%";
-    document.getElementById("balNote").textContent = pct > 110
-      ? "Running above target. A lighter rice keeps the week closer."
-      : pct < 90
-        ? "Running under target. Add a snack day to hold muscle."
-        : "Within range on most days. Saturday runs high.";
+    if (!stats) return;
+    var w = stats.week, n = w.loggedDays;
+    var has = w.kcalPct !== null;
+    put("balAvg", has ? num(w.avgKcal) : "\u2014");
+    put("balLabel", has ? "avg. intake vs " + num(stats.kcalTarget) + " target" : "avg. intake on logged days");
+    fill("balBar", w.kcalPct);
+    put("balDays", has ? w.onTarget + " of " + n : "\u2014");
+    fill("balDaysBar", has ? Math.round(w.onTarget / n * 100) : 0);
+    put("balNote", stats.balanceNote);
   }
 
   function renderMicros() {
     var box = document.getElementById("microRows");
     box.innerHTML = "";
-    var weeks = POOL.weeks;
-    var avgMeal = weeks.reduce(function (s, w) { return s + w.meal; }, 0) / weeks.length;
-    var MICROS = [
-      { name: "Vitamin A", base: 92, drag: 0.10 },
-      { name: "Vitamin C", base: 80, drag: 0.08 },
-      { name: "Iron", base: 64, drag: 0.04 },
-      { name: "Calcium", base: 73, drag: 0.06 }
-    ];
-    MICROS.forEach(function (m) {
-      var pct = Math.max(0, Math.min(100, Math.round(m.base + (avgMeal - 83) * m.drag * 4)));
+    var w = stats ? stats.week : {};
+    [["Vitamin A", w.vitAPct], ["Vitamin C", w.vitCPct], ["Iron", w.ironPct]].forEach(function (m) {
+      var pct = m[1] === undefined ? null : m[1];
       var row = document.createElement("div");
       row.className = "meter";
       row.style.marginTop = "14px";
       var top = document.createElement("div");
       top.className = "top";
       var name = document.createElement("span");
-      name.textContent = m.name;
+      name.textContent = m[0];
       var val = document.createElement("span");
       val.className = "tabular";
-      val.textContent = pct + "% RENI";
+      val.textContent = pct === null ? "\u2014" : pct + "% PDRI";
       top.appendChild(name); top.appendChild(val);
       var bar = document.createElement("div");
       bar.className = "bar";
-      var fill = document.createElement("i");
-      fill.className = pct >= 75 ? "g" : "y";
-      fill.style.width = pct + "%";
-      bar.appendChild(fill);
+      var f = document.createElement("i");
+      f.className = pct !== null && pct >= 75 ? "g" : "y";
+      f.style.width = (pct === null ? 0 : Math.min(100, pct)) + "%";
+      bar.appendChild(f);
       row.appendChild(top); row.appendChild(bar);
       box.appendChild(row);
     });
+  }
+
+  function loadStats() {
+    api("GET", "/api/stats").then(function (data) {
+      stats = data;
+      try { localStorage.setItem("nutritipid-stats", JSON.stringify(data)); } catch (e) {}
+      renderTrend();
+      renderStats();
+      renderRows();
+      renderBalance();
+      renderMicros();
+    }).catch(function () {});
   }
 
   /* Log form: date is today, one new entry a week, big jumps confirmed. */
@@ -1155,6 +1162,7 @@
   renderBalance();
   renderMicros();
   renderRows();
+  loadStats();
 
   /* Ask the server once more (a page restored from history may be old). */
   api("GET", "/api/progress").then(function (data) {

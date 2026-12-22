@@ -1,8 +1,8 @@
 /* NutriTipid Assistant. Rule-based answers from local data and fixed text,
    no network. The UI only calls NutriTipidAssistant.answer(text, ctx), so a
    real model can replace the engine through setEngine without UI changes.
-   reads the profile, intake and weight logs inside the browser, never stores
-   or sends chat text.
+   reads the profile, weight log and the server's computed figures from this
+   browser, never stores or sends chat text.
    */
 (function () {
   "use strict";
@@ -159,7 +159,6 @@
     return p[k].filter(function (v) { return v && v !== "None"; });
   }
   function budgetOf(p) { return p && p.budget >= 50 ? Math.round(p.budget) : 100; }
-  function kcalTargetOf() { return W.NutriTipid && W.NutriTipid.kcalTarget ? W.NutriTipid.kcalTarget() : 1500; }
   function has(v) { return typeof v === "number" && isFinite(v); }
   function hit(list, name) {
     return list.some(function (v) { return String(v).toLowerCase() === String(name).toLowerCase(); });
@@ -294,40 +293,38 @@
     return found;
   }
 
-  function todayIso() {
-    var d = new Date();
-    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-  }
   /* the saved week, mirrored from the database on every page load */
   function savedWeek() {
     var w = readJson("nutritipid-week");
     return w && Array.isArray(w.rows) && w.startDate ? w : null;
   }
-  /* today's log, the way the dashboard builds it: today's planned meals plus
-     the servings logged today */
-  function todayLog() {
-    var intake = readJson("nutritipid-intake");
-    var today = intake && intake.today ? intake.today : todayIso();
-    var spent = 0, kcal = 0;
-    var week = savedWeek();
-    if (week) {
-      var i = dayNumber(today) - dayNumber(week.startDate);
-      (week.rows[i] || []).forEach(function (r) {
-        if (isFinite(r.price) && isFinite(r.kcal)) { spent += Number(r.price); kcal += Math.round(r.kcal); }
-      });
-    }
-    if (intake && Array.isArray(intake.entries)) {
-      intake.entries.forEach(function (e) {
-        if (e && e.date === today && isFinite(e.p) && isFinite(e.k)) { spent += Number(e.p); kcal += Math.round(e.k); }
-      });
-    }
-    return { spent: spent, kcal: kcal };
+  /* the figures the server computed (the same ones the dashboard shows):
+     only confirmed meals and added food count as eaten */
+  function statsNow() {
+    var s = readJson("nutritipid-stats");
+    return s && Array.isArray(s.days) && s.week ? s : null;
   }
-  function dayState(prof) {
-    var log = todayLog();
-    var budget = budgetOf(prof);
-    var target = kcalTargetOf();
-    return { spent: log.spent, kcal: log.kcal, budget: budget, target: target, left: budget - log.spent, kcalLeft: target - log.kcal };
+  function todayStats(s) {
+    for (var i = 0; i < s.days.length; i++) if (s.days[i].date === s.today) return s.days[i];
+    return null;
+  }
+  function dayState() {
+    var s = statsNow();
+    var day = s && s.hasProfile ? todayStats(s) : null;
+    if (!day) return null;
+    var spent = day.eaten.spent, kcal = Math.round(day.eaten.kcal);
+    return { spent: spent, kcal: kcal, budget: s.budget, target: s.kcalTarget, left: s.budget - spent, kcalLeft: s.kcalTarget - kcal };
+  }
+  var NO_DAY = "I can't read today's figures yet. Set up your profile, then open the dashboard.";
+  /* this week so far, as rows for the progress answer */
+  function weekRows() {
+    var s = statsNow();
+    if (!s) return [];
+    var w = s.week, rows = [];
+    if (w.meals.pct !== null) rows.push(["Meals as planned this week", w.meals.confirmed + " of " + w.meals.planned]);
+    if (w.budgetPct !== null) rows.push(["Days within budget", w.withinBudget + " of " + w.loggedDays]);
+    if (w.avgKcal !== null) rows.push(["Average calories", num(w.avgKcal) + " kcal"]);
+    return rows;
   }
 
   /* weight trend, same rule as the Progress page: last 42 days, 3+ entries over 7+ days, least squares */
@@ -463,7 +460,7 @@
       parts = [T("PDRI is the Philippine Dietary Reference Intake, the reference values for how much energy and nutrients people of each age and sex need. It is published by the DOST Food and Nutrition Research Institute (FNRI).")];
       sugs = ["What is FNRI?", "What is PhilFCT?"];
     } else if (id === "reni") {
-      parts = [T("RENI is the Recommended Energy and Nutrient Intake, the older name for the Philippine reference values. The dashboard shows your micronutrients as a share of the daily RENI.")];
+      parts = [T("RENI is the Recommended Energy and Nutrient Intake, the older name for the Philippine reference values. The dashboard shows your micronutrients as a share of the daily PDRI.")];
       sugs = ["What is PDRI?", "What is PhilFCT?"];
     } else if (id === "fnri") {
       parts = [T("FNRI is the Food and Nutrition Research Institute under the DOST. It publishes the Philippine dietary reference intakes and the Philippine Food Composition Tables.")];
@@ -593,8 +590,8 @@
     var parts2 = [T(first), R(dishRows(d))];
     if (bad2.length && first.indexOf("allergy list") < 0) parts2.push(T("Heads up: it lists " + joinList(bad2) + ", which is on your allergy list."));
     if (/\b(afford|enough|budget)\b/.test(t)) {
-      var st = dayState(env.prof);
-      parts2.push(T("You have P" + Math.max(0, st.left) + " left today, so it " + (d.price <= st.left ? "fits." : "does not fit.")));
+      var st = dayState();
+      if (st) parts2.push(T("You have P" + Math.max(0, st.left) + " left today, so it " + (d.price <= st.left ? "fits." : "does not fit.")));
     }
     var cn = conditionNote(d, env.prof);
     if (cn) parts2.push(T(cn));
@@ -660,9 +657,9 @@
       if (UNAVAILABLE[i].re.test(t)) {
         return out("find", [
           T("I don't have " + UNAVAILABLE[i].label + " values for the dishes, so I can't rank dishes by it."),
-          T("The board lists calories, protein, carbs, fat, sodium, iron, vitamin A, vitamin C and price per dish. The dashboard shows your daily micronutrients as a share of RENI."),
+          T("The board lists calories, protein, carbs, fat, sodium, iron, vitamin A, vitamin C and price per dish. The dashboard shows your daily micronutrients as a share of PDRI."),
           N(ESTIMATE)
-        ], ["High protein under P50", "What is RENI?"]);
+        ], ["High protein under P50", "What is PDRI?"]);
       }
     }
     var nut = nutOf(t, true);
@@ -723,7 +720,8 @@
   }
 
   function afford(env) {
-    var st = dayState(env.prof), parts = [];
+    var st = dayState(), parts = [];
+    if (!st) return out("afford", [T(NO_DAY), A("Open dashboard", "/dashboard")], ["High protein under P50", "Am I on track?"]);
     var kcalTxt = st.kcalLeft > 0 ? "about " + num(st.kcalLeft) + " kcal left of your " + num(st.target) + " target" : "reached your " + num(st.target) + " kcal target";
     if (st.left >= 0) parts.push(T("You have P" + st.left + " left today (P" + st.spent + " of P" + st.budget + " spent) and " + kcalTxt + "."));
     else parts.push(T("You are P" + (-st.left) + " over today's P" + st.budget + " budget, and have " + kcalTxt + "."));
@@ -740,13 +738,15 @@
     return out("afford", parts, ["High protein under P50", "Am I on track?"]);
   }
 
-  function today(env) {
-    var st = dayState(env.prof);
+  function today() {
+    var st = dayState();
+    if (!st) return out("today", [T(NO_DAY), A("Open dashboard", "/dashboard")], ["High protein under P50", "Am I on track?"]);
     var parts = [T("Today you have spent P" + st.spent + " of P" + st.budget + " and eaten " + num(st.kcal) + " of " + num(st.target) + " kcal.")];
     parts.push(R([
       ["Pesos left", st.left >= 0 ? "P" + st.left : "-P" + (-st.left)],
       ["Calories left", st.kcalLeft >= 0 ? num(st.kcalLeft) + " kcal" : "0 kcal"]
     ]));
+    parts.push(N("Only meals you confirmed and food you added are counted."));
     parts.push(A("Open dashboard", "/dashboard"));
     return out("today", parts, ["What can I afford today?", "Am I on track?"]);
   }
@@ -802,9 +802,11 @@
       } else if (planEta && planEta.far) rowsOut.push(["Plan target date", "over a year away"]);
     }
     if (last) rowsOut.unshift(["Latest weigh-in", last.kg.toFixed(1) + " kg"]);
+    var planDate = rowsOut.length ? rowsOut[rowsOut.length - 1][1] : "";
+    rowsOut = rowsOut.concat(weekRows());
     var parts = [T(head)];
     if (rowsOut.length) parts.push(R(rowsOut));
-    if (ask && fc.ok && fc.status !== "ontrack" && planEta && !planEta.far) parts.push(T("Your calorie plan alone would reach " + tgtTxt + " around " + rowsOut[rowsOut.length - 1][1] + "."));
+    if (ask && fc.ok && fc.status !== "ontrack" && planEta && !planEta.far) parts.push(T("Your calorie plan alone would reach " + tgtTxt + " around " + planDate + "."));
     parts.push(link);
     return out("progress", parts, sugs);
   }
@@ -843,7 +845,7 @@
     }
     if (FIND.test(t)) return find(env);
     if (AFFORD.test(t)) return afford(env);
-    if (TODAY.test(t)) return today(env);
+    if (TODAY.test(t)) return today();
     if (PROGRESS.test(t)) return progress(env);
     if (term) return explain(env, term);
     if (/^(hi|hello|hey|hola|kumusta|good (morning|afternoon|evening))\b/.test(t) && t.length < 25) return fallback(env, true);
@@ -1036,7 +1038,18 @@
     sugs(STARTERS);
 
     var isOpen = false;
+    /* the figures may have changed since the page loaded (a tick, a swap) */
+    function refreshStats() {
+      if (!W.fetch) return;
+      W.fetch("/api/stats", { credentials: "same-origin", headers: { "Accept": "application/json" } })
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .then(function (data) {
+          if (data && data.days) W.localStorage.setItem("nutritipid-stats", JSON.stringify(data));
+        })
+        .catch(function () {});
+    }
     function openPanel() {
+      refreshStats();
       showReferral();
       isOpen = true;
       panel.classList.add("is-open");

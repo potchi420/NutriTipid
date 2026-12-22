@@ -73,7 +73,20 @@ public static class ProfileMapper
     /// <summary>The activity multiplier as the browser stores it: "1.2", "1.375", "1.55", "1.725", "1.9".</summary>
     public static string FactorText(decimal factor)
     {
-        return factor.ToString("0.###", CultureInfo.InvariantCulture);
+        return ExactFactor(factor).ToString("0.###", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// ActivityLevel.Factor is stored with two decimals, so 1.375 comes back as 1.38 and 1.725 as 1.73.
+    /// This gives the real multiplier again.
+    /// </summary>
+    public static decimal ExactFactor(decimal factor)
+    {
+        foreach (var exact in new[] { 1.2m, 1.375m, 1.55m, 1.725m, 1.9m })
+        {
+            if (Math.Round(exact, 2, MidpointRounding.AwayFromZero) == Math.Round(factor, 2, MidpointRounding.AwayFromZero)) return exact;
+        }
+        return factor;
     }
 
     /// <summary>Needs ActivityLevel, HealthConditions.Condition and Allergies.Allergy loaded.</summary>

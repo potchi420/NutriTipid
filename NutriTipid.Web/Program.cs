@@ -11,6 +11,7 @@ builder.Services.AddSingleton<NutritionService>();
 builder.Services.AddScoped<FoodBoardService>();
 builder.Services.AddScoped<PlannerService>();
 builder.Services.AddSingleton<ProgressService>();
+builder.Services.AddScoped<StatsService>();
 builder.Services.AddScoped<IntakeService>();
 builder.Services.AddScoped<WeighInService>();
 builder.Services.AddScoped<ClinicService>();

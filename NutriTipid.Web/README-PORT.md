@@ -185,7 +185,7 @@ against the original page after whitespace normalisation and the link rewrites.
   off, repriced or now carries one of the student's allergens, or the plan's Monday to Sunday week (Philippine time) has
   ended. Swaps belong to the old plan. Dishes added to the board later only show up in the next week built, and in swap lists.
 - `_SessionBridge` mirrors the student's stored week into `nutritipid-week` (same rows as `window.NutriTipidPlan()`). Nothing
-  reads that key yet: the dashboard still shows its sample week and the assistant reads the plan only on the planner page.
+  reads that key yet: the dashboard reads the plan through its own API, and the assistant reads the plan only on the planner page.
 - Still in the browser: the extra rice tick (`nutritipid-planner-prefs`) and a goal switched to hold on the progress page.
 - Known limit: if a day is set to "bought" breakfast but the planner still picks breakfast from home, nothing is stored for
   that slot, so after a reload the day reads as "from home" and the "packed from home" note for it is gone.
@@ -209,4 +209,52 @@ Everything below lives in the browser only and needs a real backend, database an
 - (Done in step 4) Food and price board edits and the admin console's account and audit lists are in the database; `foods.js` stays as the static catalogue the pages start from.
 - Clinic patient list and reports (`clinic.js`), consent flags.
 - Sign-up, login and forgot-password are real now (Identity). There is still no email service: the reset key shows on the page.
-- The assistant (`assistant.js`) answers from local data only.
+- The assistant (`assistant.js`) answers from local data only.
+
+## Step 6: food log, weigh-ins, dashboard and clinic view
+
+Moved to the database
+- Food log: IntakeLog. API: GET /api/intake?date=, GET /api/intake/foods, POST /api/intake, POST /api/intake/{logId}/remove, POST /api/intake/foods, POST /api/intake/foods/{foodId}/remove (Student).
+- Own foods: private FoodItem rows (OwnerUserId), hidden from the board, other users and the planner. Pandesal is stored the same way.
+- Weigh-ins: ProgressLog. API: GET /api/progress, POST /api/progress/weighins, POST /api/progress/hold (Student). The forecast is ported in Services/ProgressService.cs.
+- Dashboard meals, pesos and calories come from the saved plan and the food log.
+- Clinic: GET /api/clinic/patients?q=, GET /api/clinic/patients/{id}, GET /api/clinic/log (Clinic). Consented students only; each report view writes AccessLog.
+
+localStorage keys still written, as copies for client-side readers: nutritipid-intake, nutritipid-foods, nutritipid-weight, nutritipid-week, nutritipid-profile.
+
+Still sample data or client-side (as of step 7)
+- Nothing shown to signed-in users is sample data. The landing page keeps its marketing demo.
+- The home page contact form sends nothing (it only shows a thank-you message).
+
+Checks: python3 tools/verify_step6.py
+
+## Step 7: meal confirmation and real figures
+
+A planned meal counts as eaten only after the student confirms it on the dashboard ("I followed today's plan", or one tick
+per meal). Confirmed meals and added servings are both IntakeLog rows; a confirmed one has `PlanSlot` 0 to 4.
+
+API (Student): GET /api/stats, POST /api/intake/confirm, POST /api/intake/unconfirm (body {date, slot}; slot null = whole day).
+
+All figures come from Services/StatsService.cs (loading) and Services/StatsRules.cs (pure rules), used by the dashboard,
+progress page, clinic report and assistant.
+
+- Logged day: a day with at least one confirmed or added item. Averages use logged days only.
+- Meals as planned: confirmed / planned meals from the later of Monday and the first plan date through yesterday; today joins once something is confirmed today.
+- Budget adherence: logged days with spend within the daily budget / logged days.
+- Calories: average over logged days; "days on target" = within 10% of the calorie target; calorie goal % = average / target.
+- Protein target hit: logged days that reached the PDRI protein value / logged days.
+- FNRI score: the daily score averaged over logged days.
+- Vitamin A, Vitamin C, Iron: share of the PDRI (weekly figure = average day / PDRI). Calcium is not in the database.
+- Swaps line: swaps accepted this week and their net price difference.
+- Trend: the last four calendar weeks; a week with nothing eaten shows "No data".
+- "Your week" strip on the dashboard: planned spend plus added items (not what was eaten).
+
+Rules to know
+- Only the current week can be confirmed, so Sunday cannot be confirmed from Monday on.
+- Future days cannot be confirmed or added to. Days before the first plan cannot be confirmed.
+- Swapping a meal or toggling breakfast clears that meal's confirmation. A regenerated plan keeps past confirmations.
+- Own foods have calories and price only; pages say so when protein and vitamins may read low.
+- Figures use the current nutrient values of each food, so editing a dish's nutrients changes past figures too.
+- ActivityLevel.Factor keeps two decimals (1.38, 1.73); ProfileMapper.ExactFactor reads them back as 1.375 and 1.725.
+
+Checks: python3 tools/verify_step7.py. Tests: tests/NutriTipid.Tests/StatsRulesTests.cs.

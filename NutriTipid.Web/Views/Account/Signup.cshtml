@@ -16,10 +16,10 @@
     <form id="signupForm" novalidate>
       @Html.AntiForgeryToken()
       <label class="auth-label" for="name">Full name</label>
-      <input class="auth-input" id="name" name="name" type="text" value="Maria Santos" autocomplete="name" required>
+      <input class="auth-input" id="name" name="name" type="text" placeholder="Your name" autocomplete="name" required>
 
       <label class="auth-label" for="email">Email address</label>
-      <input class="auth-input" id="email" name="email" type="email" value="maria@@example.com" autocomplete="email" required>
+      <input class="auth-input" id="email" name="email" type="email" placeholder="you@@example.com" autocomplete="email" required>
 
       <label class="auth-label" for="password">Password</label>
       <div class="password-wrap">
@@ -41,7 +41,7 @@
 
         <label class="agree-row agree-sm is-locked" for="privacy" id="privacyRow">
           <input type="checkbox" id="privacy" name="privacy" disabled>
-          <span>I allow NutriTipid to keep my details on this device, as described in the <a href="/privacy" class="link-green" data-legal="privacy">Privacy Policy</a> and the Data Privacy Act.</span>
+          <span>I allow NutriTipid to keep my details in its online database, as described in the <a href="/privacy" class="link-green" data-legal="privacy">Privacy Policy</a> and the Data Privacy Act.</span>
         </label>
 
         <p class="consent-hint">Each box unlocks after you open its policy and read to the end.</p>

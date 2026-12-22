@@ -84,7 +84,7 @@
 .dash-rail > .panel:last-child {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
 }
 .dash-rail {
   display: grid;
@@ -145,6 +145,79 @@
   }
   .hero-duo .hero-cap {
     font-size: 12.5px;
+  }
+}
+/* confirming planned meals: one button for the day, a tick per meal */
+.confirm-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+.confirm-bar:empty {
+  display: none;
+}
+.confirm-bar .btn,
+.confirm-bar .sheet-btn {
+  min-height: 40px;
+}
+.confirm-note,
+.confirm-error {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.confirm-error {
+  color: #B3261E;
+  margin-bottom: 12px;
+}
+.meal-check {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+label.meal-check {
+  cursor: pointer;
+}
+.meal-check input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.meal-check input:disabled {
+  cursor: not-allowed;
+}
+.meal-check input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.dash-wrap .diary .meal .who strong {
+  white-space: normal;
+}
+.dash-wrap .diary .meal .who span {
+  display: block;
+}
+.meal-empty {
+  margin: 0;
+  padding: 16px 20px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+@media (max-width: 480px) {
+  .dash-wrap .diary .meal {
+    padding: 14px 12px;
+    gap: 10px;
   }
 }
 .hero-num {

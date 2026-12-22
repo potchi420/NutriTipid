@@ -21,6 +21,16 @@ public static class IntakeRules
     public const string GoneDishMessage = "That dish is no longer on the board.";
     public const string GoneEntryMessage = "That serving is already removed.";
     public const string GoneFoodMessage = "That food is no longer in your foods.";
+    public const string FutureConfirmMessage = "You can confirm a day once it arrives.";
+    public const string FutureAddMessage = "You can add food once that day arrives.";
+    public const string NoPlanMessage = "There is no meal plan for this week yet. Open the meal planner.";
+    public const string BeforePlanMessage = "Your plan started after that day.";
+
+    /// <summary>Hidden private foods that record a confirmed meal from home.</summary>
+    public const string HomeBreakfastNote = "builtin:home-breakfast";
+    public const string HomeMealNote = "builtin:home-meal";
+    public const string HomeBreakfastName = "Breakfast from home";
+    public const string HomeMealName = "Packed from home";
 
     public const int NameLength = 40;
     public const int ServingLength = 30;

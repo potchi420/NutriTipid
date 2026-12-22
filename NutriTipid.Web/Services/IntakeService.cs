@@ -7,8 +7,8 @@ using NutriTipid.Web.Models;
 namespace NutriTipid.Web.Services;
 
 /// <summary>
-/// The food log in the database: servings are IntakeLog rows (one row per serving), a student's own foods are FoodItem
-/// rows with OwnerUserId set. Every method works only on the signed-in student's rows.
+/// The food log in the database: servings are IntakeLog rows (one row per serving, or one per part of a confirmed
+/// planned meal, which has PlanSlot set), a student's own foods are FoodItem rows with OwnerUserId set. Every method works only on the signed-in student's rows.
 /// </summary>
 public class IntakeService
 {
@@ -21,8 +21,11 @@ public class IntakeService
     private readonly FoodBoardService _board;
     private readonly NutritionService _nutrition;
 
-    public IntakeService(AppDbContext db, FoodBoardService board, NutritionService nutrition)
+    private readonly StatsService _stats;
+
+    public IntakeService(AppDbContext db, FoodBoardService board, NutritionService nutrition, StatsService stats)
     {
+        _stats = stats;
         _db = db;
         _board = board;
         _nutrition = nutrition;
@@ -54,7 +57,12 @@ public class IntakeService
             .ToListAsync();
         var byId = foods.ToDictionary(f => f.FoodId);
 
-        var week = new IntakeWeekDto { Today = IntakeRules.Iso(today), WeekStart = IntakeRules.Iso(monday) };
+        var week = new IntakeWeekDto
+        {
+            Today = IntakeRules.Iso(today),
+            WeekStart = IntakeRules.Iso(monday),
+            Stats = await _stats.GetAsync(userId),
+        };
 
         foreach (var pick in IntakeRules.QuickPicks)
         {
@@ -84,7 +92,8 @@ public class IntakeService
             .Select(ToFood)
             .ToList();
 
-        foreach (var log in logs)
+        // confirmed planned meals are listed with the plan (Stats), these are the added servings
+        foreach (var log in logs.Where(l => l.PlanSlot == null))
         {
             if (!byId.TryGetValue(log.FoodId, out var f)) continue;
             var food = ToFood(f);
@@ -113,6 +122,7 @@ public class IntakeService
     public async Task<ApiResult> AddAsync(int userId, AddIntakeRequest req)
     {
         if (!TryDay(req.Date, out var day)) return ApiResult.Fail(IntakeRules.DayMessage, "date");
+        if (day > IntakeRules.Today()) return ApiResult.Fail(IntakeRules.FutureAddMessage, "date");
         if (!IntakeRules.ValidSlot(req.Slot)) return ApiResult.Fail(IntakeRules.SlotMessage, "slot");
 
         FoodItem? food;
@@ -154,6 +164,7 @@ public class IntakeService
     public async Task<ApiResult> AddOwnFoodAsync(int userId, OwnFoodRequest req)
     {
         if (!TryDay(req.Date, out var day)) return ApiResult.Fail(IntakeRules.DayMessage, "date");
+        if (day > IntakeRules.Today()) return ApiResult.Fail(IntakeRules.FutureAddMessage, "date");
         if (!IntakeRules.ValidSlot(req.Slot)) return ApiResult.Fail(IntakeRules.SlotMessage, "slot");
 
         var name = IntakeRules.CleanText(req.Name, IntakeRules.NameLength);
@@ -193,7 +204,7 @@ public class IntakeService
     /// <summary>Remove one logged serving.</summary>
     public async Task<ApiResult> RemoveAsync(int userId, int logId)
     {
-        var log = await _db.IntakeLogs.FirstOrDefaultAsync(l => l.LogId == logId && l.UserId == userId);
+        var log = await _db.IntakeLogs.FirstOrDefaultAsync(l => l.LogId == logId && l.UserId == userId && l.PlanSlot == null);
         if (log == null) return ApiResult.Fail(IntakeRules.GoneEntryMessage);
         _db.IntakeLogs.Remove(log);
         return await SaveAsync(userId);
@@ -217,6 +228,125 @@ public class IntakeService
             .ToListAsync();
         _db.IntakeLogs.RemoveRange(logs);
         return await SaveAsync(userId);
+    }
+
+    // ---------- confirming planned meals ----------
+
+    /// <summary>
+    /// Record planned meals of a day as eaten: one meal (slot) or all of them. A meal already recorded is left alone,
+    /// so tapping twice changes nothing.
+    /// </summary>
+    public async Task<ApiResult> ConfirmAsync(int userId, ConfirmRequest req)
+    {
+        if (!TryDay(req.Date, out var day)) return ApiResult.Fail(IntakeRules.DayMessage, "date");
+        if (day > IntakeRules.Today()) return ApiResult.Fail(IntakeRules.FutureConfirmMessage, "date");
+        if (req.Slot is < 0 or > 4) return ApiResult.Fail(IntakeRules.SlotMessage, "slot");
+
+        // one confirmation at a time per student, so two taps or two tabs cannot both insert
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        await _db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({userId})");
+
+        var data = await _stats.LoadAsync(userId);
+        if (data.FirstPlan == null || !data.Plans.ContainsKey(IntakeRules.Monday(day)))
+        {
+            return ApiResult.Fail(IntakeRules.NoPlanMessage);
+        }
+        if (day < data.FirstPlan) return ApiResult.Fail(IntakeRules.BeforePlanMessage, "date");
+
+        var meals = StatsService.Meals(data, day)
+            .Where(m => !m.Confirmed && (req.Slot == null || m.Slot == req.Slot))
+            .ToList();
+        FoodItem? homeMeal = null;
+        foreach (var meal in meals)
+        {
+            var type = StatsRules.MealTypeFor(meal.Slot);
+            if (meal.FromHome)
+            {
+                var food = meal.Slot == 0
+                    ? await HomeBreakfastAsync(userId, data.HomeBreakfast)
+                    : homeMeal ??= await HomeFoodAsync(userId, IntakeRules.HomeMealName, IntakeRules.HomeMealNote,
+                        new Dictionary<string, decimal> { [KcalCode] = 0 });
+                if (food == null) return ApiResult.Fail(FoodBoardService.GenericMessage);
+                _db.IntakeLogs.Add(new IntakeLog
+                {
+                    UserId = userId, LogDate = day, MealTypeId = type, Food = food, Servings = 1m, ActualCost = 0,
+                    PlanSlot = meal.Slot,
+                });
+                continue;
+            }
+            foreach (var part in meal.Parts)
+            {
+                _db.IntakeLogs.Add(new IntakeLog
+                {
+                    UserId = userId, LogDate = day, MealTypeId = type, FoodId = part.FoodId,
+                    Servings = (decimal)part.Servings, ActualCost = (decimal)part.Cost, PlanSlot = meal.Slot,
+                });
+            }
+        }
+        try
+        {
+            await _db.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
+        catch (DbUpdateException)
+        {
+            return ApiResult.Fail(FoodBoardService.GenericMessage);
+        }
+        return ApiResult.Success(string.Empty, await GetWeekAsync(userId));
+    }
+
+    /// <summary>Take back one confirmed meal (slot) of a day, or all of them.</summary>
+    public async Task<ApiResult> UnconfirmAsync(int userId, ConfirmRequest req)
+    {
+        if (!TryDay(req.Date, out var day)) return ApiResult.Fail(IntakeRules.DayMessage, "date");
+        var rows = await _db.IntakeLogs
+            .Where(l => l.UserId == userId && l.LogDate == day && l.PlanSlot != null
+                && (req.Slot == null || l.PlanSlot == req.Slot))
+            .ToListAsync();
+        _db.IntakeLogs.RemoveRange(rows);
+        return await SaveAsync(userId);
+    }
+
+    /// <summary>
+    /// The hidden food for a breakfast from home, with the engine's estimate as its nutrients. A new row is made when
+    /// the estimate changes (new profile), so earlier days keep the numbers they were confirmed with.
+    /// </summary>
+    private async Task<FoodItem?> HomeBreakfastAsync(int userId, PlannerNutrients? n)
+    {
+        var amounts = new Dictionary<string, decimal> { [KcalCode] = (decimal)(n?.Kcal ?? 0) };
+        if (n is { } v)
+        {
+            amounts["PROT"] = (decimal)v.Protein;
+            amounts["CARB"] = (decimal)v.Carbs;
+            amounts["FAT"] = (decimal)v.Fat;
+            amounts["NA"] = (decimal)v.Sodium;
+            amounts["FE"] = (decimal)v.Iron;
+            amounts["VITA"] = (decimal)v.VitA;
+            amounts["VITC"] = (decimal)v.VitC;
+        }
+        return await HomeFoodAsync(userId, IntakeRules.HomeBreakfastName, IntakeRules.HomeBreakfastNote, amounts);
+    }
+
+    private async Task<FoodItem?> HomeFoodAsync(int userId, string name, string note, Dictionary<string, decimal> amounts)
+    {
+        var found = await _db.FoodItems
+            .Include(f => f.Nutrients).ThenInclude(x => x.Nutrient)
+            .Where(f => f.OwnerUserId == userId && f.Notes == note)
+            .ToListAsync();
+        var same = found.FirstOrDefault(f => f.Nutrients.Count == amounts.Count
+            && f.Nutrients.All(x => amounts.TryGetValue(x.Nutrient.Code, out var v) && v == x.AmountPerServing));
+        if (same != null) return same;
+
+        var food = await NewPrivateFoodAsync(userId, name, IntakeRules.DefaultServing,
+            (int)amounts[KcalCode], 0, note);
+        if (food == null) return null;
+        var lookup = await _db.Nutrients.ToDictionaryAsync(x => x.Code, x => x.NutrientId);
+        foreach (var (code, amount) in amounts)
+        {
+            if (code == KcalCode || !lookup.TryGetValue(code, out var id)) continue;
+            food.Nutrients.Add(new FoodNutrient { NutrientId = id, AmountPerServing = amount });
+        }
+        return food;
     }
 
     // ---------- plumbing ----------

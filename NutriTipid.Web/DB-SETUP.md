@@ -116,4 +116,22 @@ SELECT "Name", "Price", "IsActive" FROM "FoodItem" WHERE "FoodId" > 67;   -- dis
 - SSL or timeout errors: Neon free projects suspend when idle, the first connection can take a few seconds. Retry.
 - Changing the model later: `dotnet ef migrations add <Name>` then `dotnet ef database update`.
 - Regenerating dish seed data: `python3 tools/gen_seed.py`, then add a new migration.
-- Static model check (no SDK needed): `python3 tools/verify_model.py`.
+- Static model check (no SDK needed): `python3 tools/verify_model.py`.
+
+## Step 6 migration (required)
+
+FoodItem gains a nullable OwnerUserId (private own foods). The unique name index now covers public foods only. This differs from the project's data dictionary, so update the dictionary.
+Food queries fail until the migration is applied. From the NutriTipid.Web folder:
+
+    dotnet ef migrations add AddPrivateFoods
+    dotnet ef database update
+
+## Step 7 migration (required)
+
+IntakeLog gains a nullable `PlanSlot` integer (null = added by hand, 0 to 4 = a confirmed planned meal) and a unique index
+on (UserId, LogDate, PlanSlot, FoodId) where PlanSlot is not null, so a double tap cannot record a meal twice. This differs
+from the project's data dictionary, so update the dictionary. Existing rows stay and count as added by hand.
+The app fails on food queries until the migration is applied. Stop the app, then from the NutriTipid.Web folder:
+
+    dotnet ef migrations add AddPlanConfirmation
+    dotnet ef database update

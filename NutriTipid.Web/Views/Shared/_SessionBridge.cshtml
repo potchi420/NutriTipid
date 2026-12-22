@@ -22,6 +22,7 @@
     var intakeJson = "undefined";
     var foodsJson = "undefined";
     var weightJson = "undefined";
+    var statsJson = "undefined";
     if (User.Identity?.IsAuthenticated != true)
     {
         accountJson = "null";
@@ -31,6 +32,7 @@
         intakeJson = "null";
         foodsJson = "null";
         weightJson = "null";
+        statsJson = "null";
     }
     else
     {
@@ -105,6 +107,8 @@
                     entries = log.Entries
                 }, FoodBoardService.ClientJson);
                 foodsJson = JsonSerializer.Serialize(log.Foods, FoodBoardService.ClientJson);
+                // the computed figures, the same ones every page shows
+                statsJson = JsonSerializer.Serialize(log.Stats, FoodBoardService.ClientJson);
                 var progress = await WeighIns.GetAsync(owner.Id);
                 weightJson = JsonSerializer.Serialize(new { targetKg = progress.TargetKg, entries = progress.Entries }, FoodBoardService.ClientJson);
             }
@@ -113,6 +117,7 @@
                 intakeJson = "null";
                 foodsJson = "null";
                 weightJson = "null";
+                statsJson = "null";
             }
         }
         catch (Exception)
@@ -120,6 +125,7 @@
             intakeJson = "undefined";
             foodsJson = "undefined";
             weightJson = "undefined";
+            statsJson = "undefined";
         }
     }
 }
@@ -130,7 +136,7 @@
   var serverProfile = @Html.Raw(profileJson);
   var KEY = "nutritipid-account";
   var PKEY = "nutritipid-profile";
-  var DATA = ["nutritipid-intake", "nutritipid-foods", "nutritipid-weight", "nutritipid-week"];
+  var DATA = ["nutritipid-intake", "nutritipid-foods", "nutritipid-weight", "nutritipid-week", "nutritipid-stats"];
   try {
     if (server === undefined) return;
     if (server === null) {
@@ -206,13 +212,14 @@
 })();
 </script>
 <script>
-/* Session bridge, food log and weigh-ins: both live in the database. Mirror them into the keys the dashboard, progress
+/* Session bridge, food log, figures and weigh-ins: both live in the database. Mirror them into the keys the dashboard, progress
    page and assistant read, and drop them when nobody or someone else is signed in. */
 (function () {
   var data = {
     "nutritipid-intake": @Html.Raw(intakeJson),
     "nutritipid-foods": @Html.Raw(foodsJson),
-    "nutritipid-weight": @Html.Raw(weightJson)
+    "nutritipid-weight": @Html.Raw(weightJson),
+    "nutritipid-stats": @Html.Raw(statsJson)
   };
   try {
     /* the clinic's access log is in the database now */

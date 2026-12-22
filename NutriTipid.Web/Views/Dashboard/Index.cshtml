@@ -27,24 +27,24 @@
   <div class="hero-duo">
     <div class="panel">
       <h2>Pesos left</h2>
-      <div class="hero-num tabular" id="pesosLeft">P0</div>
-      <p class="hero-cap tabular" id="pesosCap">of P100 today</p>
+      <div class="hero-num tabular" id="pesosLeft">&mdash;</div>
+      <p class="hero-cap tabular" id="pesosCap"></p>
       <div class="bar" style="margin-top:12px"><i class="g" id="pesosBar" style="width:0%"></i></div>
-      <p class="hero-cap tabular" id="pesosWeek" style="margin-top:12px">P400 left of P700 this week</p>
+      <p class="hero-cap tabular" id="pesosWeek" style="margin-top:12px"></p>
     </div>
     <div class="panel">
       <h2>Calories in</h2>
-      <div class="hero-num tabular" id="kcalIn">0</div>
-      <p class="hero-cap" id="kcalCap">target 1,500</p>
+      <div class="hero-num tabular" id="kcalIn">&mdash;</div>
+      <p class="hero-cap" id="kcalCap"></p>
       <div class="bar" style="margin-top:12px"><i class="y" id="kcalBar" style="width:0%"></i></div>
-      <p class="hero-cap tabular" id="kcalAvg" style="margin-top:12px">0 kcal avg this week</p>
+      <p class="hero-cap tabular" id="kcalAvg" style="margin-top:12px"></p>
     </div>
     <div class="panel">
       <h2>Plan</h2>
-      <div class="hero-num tabular" id="planNum">90%</div>
-      <p class="hero-cap" id="planCap">19 of 21 meals as planned</p>
-      <div class="bar" style="margin-top:12px"><i class="g" id="planBar" style="width:90%"></i></div>
-      <p class="hero-cap" style="margin-top:12px">4 swaps, P28 kept in plan</p>
+      <div class="hero-num tabular" id="planNum">&mdash;</div>
+      <p class="hero-cap" id="planCap"></p>
+      <div class="bar" style="margin-top:12px"><i class="g" id="planBar" style="width:0%"></i></div>
+      <p class="hero-cap" id="planSwaps" style="margin-top:12px"></p>
     </div>
     <div class="panel">
       <h2>Weight</h2>
@@ -57,10 +57,13 @@
 
   <div class="dash-cols">
     <div class="dash-main">
+      <div class="confirm-bar" id="confirmBar"></div>
+      <p class="confirm-error" id="confirmError" role="alert" hidden></p>
       <div id="mealSecs"></div>
       <div class="panel" style="margin-top:24px">
         <h2>Your week</h2>
         <div class="diary-tabs week-tabs" id="weekTabs" aria-label="Jump to a day"></div>
+        <p class="verdict">Planned spend per day, with anything you added.</p>
         <p class="verdict" id="weekNote"></p>
         <p style="margin:16px 0 0"><a href="/planner" class="text-link">Open meal planner</a></p>
       </div>
@@ -72,16 +75,18 @@
           <i id="macroP" style="background:var(--primary)"></i><i id="macroC" style="background:var(--accent)"></i><i id="macroF" style="background:var(--muted)"></i>
         </div>
         <div class="macro-legend">
-          <span><i class="dot-key" style="background:var(--primary)"></i>Protein <b id="mP">0g</b></span>
-          <span><i class="dot-key" style="background:var(--accent)"></i>Carbs <b id="mC">0g</b></span>
-          <span><i class="dot-key" style="background:var(--muted)"></i>Fat <b id="mF">0g</b></span>
+          <span><i class="dot-key" style="background:var(--primary)"></i>Protein <b id="mP">&mdash;</b></span>
+          <span><i class="dot-key" style="background:var(--accent)"></i>Carbs <b id="mC">&mdash;</b></span>
+          <span><i class="dot-key" style="background:var(--muted)"></i>Fat <b id="mF">&mdash;</b></span>
         </div>
+        <p class="verdict" id="macroNote"></p>
       </div>
 
       <div class="panel">
         <h2>Micros today</h2>
         <div id="microRows"></div>
-        <p class="verdict">Share of daily RENI.</p>
+        <p class="verdict">Share of daily PDRI.</p>
+        <p class="verdict" id="dataNote"></p>
       </div>
     </aside>
   </div>
@@ -97,7 +102,7 @@
     </button>
   </div>
   <div class="sheet-list" id="addList"></div>
-  <p class="sheet-note" id="addNote">Nothing added yet. Planned meals stay fixed.</p>
+  <p class="sheet-note" id="addNote">Nothing added yet. Planned meals are confirmed separately.</p>
   <p class="sheet-note" id="addAlNote"></p>
   <button type="button" class="custom-toggle" id="customToggle">Add your own food</button>
 
@@ -153,9 +158,10 @@
 <script src="~/assets/js/board.js"></script>
 <script src="~/assets/js/foods.js"></script>
 <script>
-/* Dashboard home: this week's saved meal plan plus the servings logged in the
-   database (/api/intake), with a day cycler. The session bridge mirrors both
-   into localStorage before this script runs. */
+/* Dashboard home: this week's planned meals, the ones the student confirmed and
+   the servings they added, with a day cycler. Every figure comes from the server
+   (/api/intake, computed by StatsService); this script only draws them. The
+   session bridge mirrors both into localStorage before it runs. */
 (function () {
   "use strict";
 
@@ -174,15 +180,6 @@
   }
   var DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   var SLOTS = ["Breakfast", "Lunch", "Dinner", "Snack"];
-  var KCAL_TARGET = window.NutriTipid ? NutriTipid.kcalTarget() : 1500;
-  document.getElementById("kcalCap").textContent = "target " + KCAL_TARGET.toLocaleString();
-
-  var budget = 100;
-  try {
-    var saved = JSON.parse(localStorage.getItem("nutritipid-profile") || "null");
-    if (saved && saved.budget >= 50) budget = Math.round(saved.budget);
-  } catch (e) {}
-
   function readJson(key) {
     try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return null; }
   }
@@ -198,10 +195,11 @@
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   }
 
-  /* The week as the server sends it: quick picks, your own foods and every
-     logged serving. Monday is day 0. */
+  /* The week as the server sends it: quick picks, your own foods, the servings
+     you added, and the computed figures (stats). Monday is day 0. */
   var intake = { today: localToday(), weekStart: "", picks: [], entries: [] };
   var customFoods = [];
+  var stats = null;
   function mondayOf(iso) {
     var n = dayNumber(iso);
     return isoFromDay(n - ((new Date(n * 86400000).getUTCDay() + 6) % 7));
@@ -209,6 +207,8 @@
   var savedIntake = readJson("nutritipid-intake");
   if (savedIntake && Array.isArray(savedIntake.entries) && Array.isArray(savedIntake.picks)) intake = savedIntake;
   if (!intake.weekStart) intake.weekStart = mondayOf(intake.today);
+  var savedStats = readJson("nutritipid-stats");
+  if (savedStats && Array.isArray(savedStats.days) && savedStats.weekStart === intake.weekStart) stats = savedStats;
   var savedFoods = readJson("nutritipid-foods");
   if (Array.isArray(savedFoods)) customFoods = savedFoods;
 
@@ -219,27 +219,6 @@
     return isoFromDay(dayNumber(intake.weekStart) + day);
   }
 
-  /* This week's saved plan: seven days of meal rows, empty days without one. */
-  var planRows = [];
-  var savedWeek = readJson("nutritipid-week");
-  if (savedWeek && Array.isArray(savedWeek.rows) && savedWeek.startDate === intake.weekStart) planRows = savedWeek.rows;
-
-  function initialOf(name) {
-    var first = String(name || "").trim().charAt(0);
-    return first ? first.toUpperCase() : "?";
-  }
-  function planDishes(day, slot) {
-    return (planRows[day] || []).filter(function (r) { return r.slot === SLOTS[slot]; }).map(function (r) {
-      return {
-        n: r.meal,
-        p: r.price,
-        k: Math.round(r.kcal),
-        dot: r.dot || initialOf(r.meal),
-        c: r.color || "var(--stamp)",
-        ink: r.ink
-      };
-    });
-  }
   /* a logged serving or a list entry, ready to draw */
   function asDish(f) {
     return {
@@ -260,6 +239,8 @@
   var pesosBar = document.getElementById("pesosBar");
   var kcalIn = document.getElementById("kcalIn");
   var kcalBar = document.getElementById("kcalBar");
+  var confirmBar = document.getElementById("confirmBar");
+  var confirmError = document.getElementById("confirmError");
   var mealSecs = document.getElementById("mealSecs");
 
   /* Take the server's week and keep the local copies the assistant reads. */
@@ -268,11 +249,12 @@
     var wasToday = idx === todayIdx();
     customFoods = data.foods || [];
     intake = { today: data.today, weekStart: data.weekStart, picks: data.picks || [], entries: data.entries };
-    if (savedWeek && savedWeek.startDate !== intake.weekStart) planRows = [];
+    stats = data.stats || null;
     if (wasToday) idx = todayIdx();
     try {
       localStorage.setItem("nutritipid-intake", JSON.stringify(intake));
       localStorage.setItem("nutritipid-foods", JSON.stringify(customFoods));
+      if (stats) localStorage.setItem("nutritipid-stats", JSON.stringify(stats));
     } catch (e) {}
   }
 
@@ -326,8 +308,8 @@
   function syncAddNote() {
     var list = slotRead(addCtx.day, addCtx.slot);
     addNote.textContent = list.length
-      ? list.length + " serving" + (list.length === 1 ? "" : "s") + " added to " + SLOTS[addCtx.slot] + " today."
-      : "Nothing added yet. Planned meals stay fixed.";
+      ? list.length + " serving" + (list.length === 1 ? "" : "s") + " added to " + SLOTS[addCtx.slot] + (addCtx.day === todayIdx() ? " today." : " on " + DAY_NAMES[addCtx.day] + ".")
+      : "Nothing added yet. Planned meals are confirmed separately.";
   }
   function setAddTitle() {
     addTitle.textContent = addSheet.classList.contains("is-custom")
@@ -618,21 +600,6 @@
     else closeAdd();
   });
 
-  function dayTotals(dishes) {
-    return dishes.reduce(function (t, d) {
-      t.price += d.p; t.kcal += d.k; return t;
-    }, { price: 0, kcal: 0 });
-  }
-
-  /* every dish of a day: the planned meals then the logged servings */
-  function dayDishes(day) {
-    var res = [];
-    SLOTS.forEach(function (_, s) {
-      res = res.concat(planDishes(day, s), slotRead(day, s).map(asDish));
-    });
-    return res;
-  }
-
   /* the weigh-ins saved in the database, mirrored by the session bridge */
   (function () {
     var store = readJson("nutritipid-weight");
@@ -647,201 +614,277 @@
       ? 0
       : Math.max(0, Math.min(100, Math.round((last.kg - first.kg) / (target - first.kg) * 100)));
     document.getElementById("wtNum").textContent = last.kg.toFixed(1);
-    document.getElementById("wtCap").textContent = "kg now, " +
-      (change < 0 ? "down " : change > 0 ? "up " : "") +
-      Math.abs(change).toFixed(1) + "kg since " + first.label;
+    document.getElementById("wtCap").textContent = rows.length === 1
+      ? "kg, first weigh-in " + first.label
+      : "kg now, " + (change < 0 ? "down " : change > 0 ? "up " : "") +
+        Math.abs(change).toFixed(1) + "kg since " + first.label;
     document.getElementById("wtBar").style.width = pct + "%";
     var recent = rows.filter(function (r) { return dayNumber(r.date) >= dayNumber(last.date) - 30; });
     var pace = Math.abs(Math.round((last.kg - recent[0].kg) * 10) / 10);
-    document.getElementById("wtPace").textContent = "pace " + pace.toFixed(1) + "kg this month" +
-      (pace >= 0.2 && pace <= 3 ? ", steady" : "");
+    document.getElementById("wtPace").textContent = recent.length < 2
+      ? "Log another weigh-in to see your pace."
+      : "pace " + pace.toFixed(1) + "kg this month" + (pace >= 0.2 && pace <= 3 ? ", steady" : "");
   })();
 
-  function render() {
-    var slots = SLOTS.map(function (_, s) {
-      var rows = planDishes(idx, s).map(function (d) { return { d: d, extra: false, logId: 0 }; });
-      slotRead(idx, s).forEach(function (e) {
-        rows.push({ d: asDish(e), extra: true, logId: e.logId });
-      });
-      return rows;
-    });
-    var all = [];
-    slots.forEach(function (rows) {
-      rows.forEach(function (item) { all.push(item.d); });
-    });
-    var t = dayTotals(all);
-    var left = budget - t.price;
-    var weekSpend = 0, weekKcal = 0, loggedDays = 0;
-    for (var wday = 0; wday <= idx; wday++) {
-      var dishes = dayDishes(wday);
-      var sum = dayTotals(dishes);
-      weekSpend += sum.price;
-      if (dishes.length && wday <= todayIdx()) { weekKcal += sum.kcal; loggedDays++; }
+  function num(n) { return Math.round(n).toLocaleString("en-US"); }
+  function one(n) { return String(Math.round(n * 10) / 10); }
+  function pct(v) { return Math.max(0, Math.min(100, v)); }
+  function setText(id, text) { document.getElementById(id).textContent = text; }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function note(text, link) {
+    var p = el("p", "confirm-note", text);
+    if (link) {
+      p.appendChild(document.createTextNode(" "));
+      var a = el("a", "text-link", "Open meal planner");
+      a.href = "/planner";
+      p.appendChild(a);
     }
-    document.getElementById("kcalAvg").textContent =
-      (loggedDays ? Math.round(weekKcal / loggedDays) : 0).toLocaleString() + " kcal avg this week";
-    var weekLeft = budget * 7 - weekSpend;
-    dashTitle.textContent = idx === todayIdx() ? "Today." : DAY_NAMES[idx] + ".";
-    dateLabel.textContent = idx === todayIdx() ? "Today" : DAY_NAMES[idx];
-    if (left < 0) {
-      pesosLeft.textContent = "\u2212P" + -left;
-      pesosLeft.classList.add("is-over");
-      pesosCap.textContent = "over today's P" + budget + " budget";
-    } else {
-      pesosLeft.textContent = "P" + left;
-      pesosLeft.classList.remove("is-over");
-      pesosCap.textContent = "of P" + budget + " today";
-    }
-    /* both hero bars read the same way: how much of the cap is used */
-    pesosBar.style.width = Math.max(0, Math.min(100, Math.round((budget - left) / budget * 100))) + "%";
-    var wkLine = document.getElementById("pesosWeek");
-    wkLine.textContent = weekLeft < 0
-      ? "over by P" + -weekLeft + " this week"
-      : "P" + weekLeft + " left of P" + budget * 7 + " this week";
-    kcalIn.textContent = t.kcal.toLocaleString();
-    kcalBar.style.width = Math.min(100, Math.round(t.kcal / KCAL_TARGET * 100)) + "%";
+    return p;
+  }
 
+  /* confirm planned meals (or take that back). slot null = the whole day */
+  var confirming = false;
+  function setConfirmed(slot, on, focusId) {
+    if (confirming) return;
+    confirming = true;
+    confirmError.hidden = true;
+    api("POST", on ? "/api/intake/confirm" : "/api/intake/unconfirm", { date: dayDate(idx), slot: slot }).then(function (res) {
+      confirming = false;
+      if (res.ok) applyWeek(res.data);
+      render();
+      if (!res.ok) showConfirmError(res.message || GENERIC);
+      var back = document.getElementById(focusId);
+      if (back) back.focus();
+    }).catch(function () {
+      confirming = false;
+      render();
+      showConfirmError(GENERIC);
+    });
+  }
+  function showConfirmError(text) {
+    confirmError.textContent = text;
+    confirmError.hidden = false;
+  }
+
+  function renderConfirmBar(day) {
+    confirmBar.innerHTML = "";
+    if (!day) return;
+    var isToday = idx === todayIdx();
+    if (!stats.hasPlan && !day.meals.length) {
+      confirmBar.appendChild(note("No meal plan for this week yet.", true));
+      return;
+    }
+    if (day.future) {
+      confirmBar.appendChild(note("You can confirm this day's meals once it arrives."));
+      return;
+    }
+    if (!day.canConfirm) {
+      var started = stats.firstPlanDate ? DAY_NAMES[dayNumber(stats.firstPlanDate) - dayNumber(intake.weekStart)] : null;
+      confirmBar.appendChild(note(started
+        ? "Your plan started on " + started + ", so there is nothing to confirm for this day."
+        : "There is no planned meal to confirm for this day."));
+      return;
+    }
+    var done = day.meals.filter(function (m) { return m.confirmed; }).length;
+    var btn = el("button");
+    btn.type = "button";
+    btn.id = "confirmDay";
+    if (done === day.meals.length) {
+      confirmBar.appendChild(note(isToday ? "Today's plan is confirmed." : "This day's plan is confirmed."));
+      btn.className = "sheet-btn";
+      btn.textContent = "Undo";
+      btn.setAttribute("aria-label", "Undo the confirmed meals of this day");
+      btn.addEventListener("click", function () { setConfirmed(null, false, "confirmDay"); });
+      confirmBar.appendChild(btn);
+    } else {
+      btn.className = "btn btn-primary btn-sm";
+      btn.textContent = isToday ? "I followed today's plan" : "I followed this day's plan";
+      btn.addEventListener("click", function () { setConfirmed(null, true, "confirmDay"); });
+      confirmBar.appendChild(btn);
+      confirmBar.appendChild(note(done
+        ? done + " of " + day.meals.length + " meals ticked."
+        : "Or tick only the meals you ate."));
+    }
+  }
+
+  function mealRow(dot, color, ink, title, subtitle, price, kcal) {
+    var row = el("div", "meal");
+    var d = el("span", "meal-dot", dot);
+    d.style.background = color;
+    if (ink) d.style.color = ink;
+    d.setAttribute("aria-hidden", "true");
+    var who = el("div", "who");
+    who.appendChild(el("strong", "", title));
+    if (subtitle) who.appendChild(el("span", "", subtitle));
+    var nums = el("div", "nums");
+    nums.appendChild(el("b", "", "P" + price));
+    nums.appendChild(el("span", "", kcal === null ? "kcal not set" : num(kcal) + " kcal"));
+    row.appendChild(d); row.appendChild(who); row.appendChild(nums);
+    return row;
+  }
+
+  function plannedRow(meal, day) {
+    var sub = meal.confirmed ? "Eaten" : "Planned";
+    if (meal.fromHome) sub += meal.slot === 0 ? " \u00B7 estimated calories" : " \u00B7 calories unknown";
+    var row = mealRow(meal.dot, meal.c, meal.ink, meal.name, sub, meal.price,
+      meal.fromHome && !meal.kcal ? null : meal.kcal);
+    row.classList.add(meal.confirmed ? "is-eaten" : "is-planned");
+    var label = el("label", "meal-check");
+    var box = el("input");
+    box.type = "checkbox";
+    box.id = "ate" + meal.slot;
+    box.checked = meal.confirmed;
+    box.disabled = !day.canConfirm;
+    box.setAttribute("aria-label", "I ate " + meal.name + " (" + SLOTS[Math.min(meal.slot, 3)] + ")");
+    box.addEventListener("change", function () { setConfirmed(meal.slot, box.checked, box.id); });
+    label.appendChild(box);
+    label.appendChild(el("span", "", "Ate it"));
+    row.appendChild(label);
+    return row;
+  }
+
+  function addedRow(entry, slot) {
+    var d = asDish(entry);
+    var sub = d.custom ? (d.serving ? d.serving + " \u00B7 " : "") + "Your food" : "Added by you";
+    var row = mealRow(d.dot, d.c, d.ink, d.n, sub, d.p, d.k);
+    var rm = el("button", "add-remove");
+    rm.type = "button";
+    rm.setAttribute("aria-label", "Remove " + d.n + " from " + SLOTS[slot]);
+    rm.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+    rm.addEventListener("click", function () {
+      api("POST", "/api/intake/" + entry.logId + "/remove").then(function (res) {
+        if (res.ok) applyWeek(res.data);
+        else refresh();
+        render();
+        var slotAdd = mealSecs.querySelector('button[data-addslot="' + slot + '"]');
+        if (slotAdd) slotAdd.focus();
+      }).catch(function () {
+        showConfirmError(GENERIC);
+      });
+    });
+    var holder = el("span", "meal-check");
+    holder.appendChild(rm);
+    row.appendChild(holder);
+    return row;
+  }
+
+  function renderMeals(day) {
     mealSecs.innerHTML = "";
-    slots.forEach(function (rows, s) {
-      var slot = SLOTS[s];
-      var sec = document.createElement("section");
-      sec.className = "meal-sec";
-      var head = document.createElement("div");
-      head.className = "meal-sec-head";
-      var h = document.createElement("h2");
-      h.textContent = slot;
-      var add = document.createElement("button");
-      add.type = "button";
-      add.className = "add-btn";
-      add.textContent = "+ Add";
-      add.setAttribute("aria-label", "Add food to " + slot);
-      add.dataset.addslot = s;
-      add.addEventListener("click", function () {
-        openAdd(s);
-      });
-      head.appendChild(h); head.appendChild(add);
+    var future = !!(day && day.future);
+    SLOTS.forEach(function (slot, s) {
+      var sec = el("section", "meal-sec");
+      var head = el("div", "meal-sec-head");
+      head.appendChild(el("h2", "", slot));
+      if (!future) {
+        var add = el("button", "add-btn", "+ Add");
+        add.type = "button";
+        add.setAttribute("aria-label", "Add food to " + slot);
+        add.dataset.addslot = s;
+        add.addEventListener("click", function () { openAdd(s); });
+        head.appendChild(add);
+      }
       sec.appendChild(head);
-      var box = document.createElement("div");
-      box.className = "diary";
-      rows.forEach(function (item) {
-        var d = item.d;
-        var row = document.createElement("div");
-        row.className = "meal";
-        var dot = document.createElement("span");
-        dot.className = "meal-dot";
-        dot.style.background = d.c;
-        if (d.ink) dot.style.color = d.ink;
-        dot.textContent = d.dot;
-        dot.setAttribute("aria-hidden", "true");
-        var who = document.createElement("div");
-        who.className = "who";
-        var strong = document.createElement("strong");
-        strong.textContent = d.n;
-        who.appendChild(strong);
-        var sub;
-        if (d.custom) {
-          sub = document.createElement("span");
-          sub.textContent = (d.serving ? d.serving + " \u00B7 " : "") + "Your food";
-          who.appendChild(sub);
-        } else if (item.extra) {
-          sub = document.createElement("span");
-          sub.textContent = "Extra serving";
-          who.appendChild(sub);
-        } else if (d.p === 0) {
-          var home = document.createElement("span");
-          home.textContent = "From home \u00B7 free in pesos";
-          who.appendChild(home);
-        }
-        var nums = document.createElement("div");
-        nums.className = "nums";
-        var pb = document.createElement("b");
-        pb.textContent = "P" + d.p;
-        var kk = document.createElement("span");
-        kk.textContent = d.k + " kcal";
-        nums.appendChild(pb); nums.appendChild(kk);
-        row.appendChild(dot); row.appendChild(who); row.appendChild(nums);
-        if (item.extra) {
-          var rm = document.createElement("button");
-          rm.type = "button";
-          rm.className = "add-remove";
-          rm.setAttribute("aria-label", "Remove " + d.n + " from " + slot);
-          rm.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
-          (function (slotKey, logId) {
-            rm.addEventListener("click", function () {
-              api("POST", "/api/intake/" + logId + "/remove").then(function (res) {
-                if (res.ok) applyWeek(res.data);
-                else refresh();
-                render();
-                var slotAdd = mealSecs.querySelector('button[data-addslot="' + slotKey + '"]');
-                if (slotAdd) slotAdd.focus();
-              }).catch(function () {
-                document.getElementById("weekNote").textContent = GENERIC;
-              });
-            });
-          })(s, item.logId);
-          row.appendChild(rm);
-        }
-        box.appendChild(row);
+      var box = el("div", "diary");
+      (day ? day.meals : []).forEach(function (m) {
+        if (Math.min(m.slot, 3) === s) box.appendChild(plannedRow(m, day));
       });
+      slotRead(idx, s).forEach(function (e) { box.appendChild(addedRow(e, s)); });
+      if (!box.children.length) box.appendChild(el("p", "meal-empty", "Nothing here yet."));
       sec.appendChild(box);
       mealSecs.appendChild(sec);
     });
+  }
 
-    var protein = Math.round(t.kcal * 0.22 / 4);
-    var carbs = Math.round(t.kcal * 0.53 / 4);
-    var fat = Math.round(t.kcal * 0.25 / 9);
-    var tot = protein + carbs + fat || 1;
-    document.getElementById("macroP").style.width = (protein / tot * 100) + "%";
-    document.getElementById("macroC").style.width = (carbs / tot * 100) + "%";
-    document.getElementById("macroF").style.width = (fat / tot * 100) + "%";
-    document.getElementById("mP").textContent = protein + "g";
-    document.getElementById("mC").textContent = carbs + "g";
-    document.getElementById("mF").textContent = fat + "g";
+  function meter(box, name, value) {
+    var row = el("div", "meter");
+    row.style.marginTop = "16px";
+    var top = el("div", "top");
+    top.appendChild(el("span", "", name));
+    top.appendChild(el("span", "tabular", value === null ? "\u2014" : value + "% PDRI"));
+    var bar = el("div", "bar");
+    var fill = el("i", value !== null && value >= 70 ? "g" : "y");
+    fill.style.width = (value === null ? 0 : pct(value)) + "%";
+    bar.appendChild(fill);
+    row.appendChild(top); row.appendChild(bar);
+    box.appendChild(row);
+  }
 
-    var micros = [
-      ["Vitamin A", [78, 84, 72, 88, 69, 81, 76]],
-      ["Vitamin C", [66, 71, 62, 78, 59, 73, 68]],
-      ["Iron", [52, 58, 47, 63, 44, 57, 51]],
-      ["Calcium", [61, 66, 55, 70, 58, 64, 60]]
-    ];
+  function renderNumbers(day) {
+    var budget = stats ? stats.budget : null;
+    var target = stats ? stats.kcalTarget : 0;
+    var week = stats ? stats.week : null;
+    var eaten = day ? day.eaten : null;
+    var future = !!(day && day.future);
+    var logged = !!(eaten && eaten.logged);
+    var when = idx === todayIdx() ? "today" : "on " + DAY_NAMES[idx];
+
+    var left = logged || (day && !future) ? budget - eaten.spent : null;
+    pesosLeft.classList.toggle("is-over", left !== null && left < 0);
+    pesosLeft.textContent = left === null ? "\u2014" : left < 0 ? "\u2212P" + -left : "P" + left;
+    pesosCap.textContent = !day ? "Your figures could not load. Reload the page."
+      : future ? "That day is not here yet."
+      : left < 0 ? "over the P" + budget + " budget " + when
+      : "of P" + budget + " " + when;
+    pesosBar.style.width = (left === null ? 0 : pct(Math.round((budget - left) / budget * 100))) + "%";
+    if (week) {
+      var weekLeft = budget * 7 - week.totalSpent;
+      setText("pesosWeek", weekLeft < 0 ? "over by P" + -weekLeft + " this week" : "P" + weekLeft + " left of P" + budget * 7 + " this week");
+    } else setText("pesosWeek", "");
+
+    kcalIn.textContent = logged ? num(eaten.kcal) : "\u2014";
+    setText("kcalCap", !day ? ""
+      : !logged ? (future ? "That day is not here yet." : "Confirm a meal or add food to see this.")
+      : target ? "target " + num(target) : "Set up your profile for a target.");
+    kcalBar.style.width = (logged && target ? pct(Math.round(eaten.kcal / target * 100)) : 0) + "%";
+    setText("kcalAvg", !week ? "" : week.avgKcal === null ? "No days logged yet this week."
+      : num(week.avgKcal) + " kcal avg over " + week.loggedDays + " logged day" + (week.loggedDays === 1 ? "" : "s"));
+
+    var meals = week ? week.meals : null;
+    var share = meals && meals.pct !== null ? meals.pct : null;
+    setText("planNum", share === null ? "\u2014" : share + "%");
+    setText("planCap", !stats ? ""
+      : !stats.firstPlanDate ? "No meal plan yet."
+      : share !== null ? meals.confirmed + " of " + meals.planned + " meals as planned"
+      : "Confirm a meal to start counting.");
+    document.getElementById("planBar").style.width = (share || 0) + "%";
+    setText("planSwaps", stats ? stats.swapLine : "");
+
+    var p = logged ? eaten.protein : 0, c = logged ? eaten.carbs : 0, f = logged ? eaten.fat : 0;
+    var tot = p + c + f || 1;
+    document.getElementById("macroP").style.width = (p / tot * 100) + "%";
+    document.getElementById("macroC").style.width = (c / tot * 100) + "%";
+    document.getElementById("macroF").style.width = (f / tot * 100) + "%";
+    setText("mP", logged ? one(p) + "g" : "\u2014");
+    setText("mC", logged ? one(c) + "g" : "\u2014");
+    setText("mF", logged ? one(f) + "g" : "\u2014");
+    setText("macroNote", logged ? "" : "Nothing eaten is recorded for this day yet.");
+
     var microRows = document.getElementById("microRows");
     microRows.innerHTML = "";
-    micros.forEach(function (mic) {
-      var pct = mic[1][idx];
-      var row = document.createElement("div");
-      row.className = "meter";
-      row.style.marginTop = "16px";
-      var top = document.createElement("div");
-      top.className = "top";
-      var name = document.createElement("span");
-      name.textContent = mic[0];
-      var val = document.createElement("span");
-      val.className = "tabular";
-      val.textContent = pct + "% RENI";
-      top.appendChild(name); top.appendChild(val);
-      var bar = document.createElement("div");
-      bar.className = "bar";
-      var fill = document.createElement("i");
-      fill.className = pct >= 70 ? "g" : "y";
-      fill.style.width = pct + "%";
-      bar.appendChild(fill);
-      row.appendChild(top); row.appendChild(bar);
-      microRows.appendChild(row);
-    });
+    meter(microRows, "Vitamin A", logged ? eaten.vitAPct : null);
+    meter(microRows, "Vitamin C", logged ? eaten.vitCPct : null);
+    meter(microRows, "Iron", logged ? eaten.ironPct : null);
+    setText("dataNote", logged && eaten.missing ? stats.missingNote : "");
+  }
 
-    /* week strip: one chip per day with its planned spend, tap jumps.
-       a day over budget gets the red and calls it out below. */
+  /* week strip: one chip per day with its planned spend, tap jumps. a day
+     planned over budget gets the red and is called out below. */
+  function renderWeekStrip() {
     var weekTabs = document.getElementById("weekTabs");
     var overDays = [];
     weekTabs.innerHTML = "";
-    DAY_NAMES.forEach(function (_, d) {
-      var spend = dayTotals(dayDishes(d)).price;
-      var over = spend > budget;
-      if (over) overDays.push(DAY_NAMES[d]);
-      var chip = document.createElement("button");
+    DAY_NAMES.forEach(function (name, d) {
+      var day = stats ? stats.days[d] : null;
+      var spend = day && (day.meals.length || day.plannedSpend) ? day.plannedSpend : null;
+      var over = spend !== null && spend > stats.budget;
+      if (over) overDays.push(name);
+      var chip = el("button", "day-tab" + (over ? " is-over" : ""), name.slice(0, 3) + (spend === null ? "" : " \u00B7 P" + spend));
       chip.type = "button";
-      chip.className = "day-tab" + (over ? " is-over" : "");
-      chip.textContent = DAY_NAMES[d].slice(0, 3) + " \u00B7 P" + spend;
       chip.setAttribute("aria-selected", d === idx ? "true" : "false");
       chip.addEventListener("click", function () {
         idx = d;
@@ -849,9 +892,20 @@
       });
       weekTabs.appendChild(chip);
     });
-    document.getElementById("weekNote").textContent = overDays.length
-      ? overDays.join(" and ") + (overDays.length === 1 ? " runs" : " run") + " over budget. A swap can pull it back."
-      : "Tap a day to walk it.";
+    setText("weekNote", overDays.length
+      ? overDays.join(" and ") + (overDays.length === 1 ? " is" : " are") + " over budget. A swap can pull it back."
+      : "Tap a day to walk it.");
+  }
+
+  function render() {
+    var day = stats ? stats.days[idx] : null;
+    dashTitle.textContent = idx === todayIdx() ? "Today." : DAY_NAMES[idx] + ".";
+    dateLabel.textContent = idx === todayIdx() ? "Today" : DAY_NAMES[idx];
+    confirmError.hidden = true;
+    renderNumbers(day);
+    renderConfirmBar(day);
+    renderMeals(day);
+    renderWeekStrip();
   }
 
   document.getElementById("prevDay").addEventListener("click", function () {
@@ -870,8 +924,24 @@
       }
     }).catch(function () {});
   }
+  /* a stored week that no longer fits (ended, repriced, new profile) is rebuilt
+     here the same way the planner page does it, then the figures are read */
+  function ensurePlan() {
+    var profile = readJson("nutritipid-profile");
+    if (!profile) return Promise.resolve();
+    var prefs = readJson("nutritipid-planner-prefs");
+    var extraRice = !!(prefs && prefs.extraRice === true);
+    var hold = !!profile.holdSwitch;
+    return fetch("/api/planner/current?extraRice=" + extraRice + "&hold=" + hold, { credentials: "same-origin" })
+      .then(function (response) {
+        if (response.status !== 404) return null;
+        return api("POST", "/api/planner/generate", { extraRice: extraRice, hold: hold }).then(function () {
+          try { localStorage.removeItem("nutritipid-week"); } catch (e) {}
+        });
+      }).catch(function () {});
+  }
   render();
-  refresh();
+  ensurePlan().then(refresh);
 })();
 </script>
   @await Html.PartialAsync("_AppTabBar")

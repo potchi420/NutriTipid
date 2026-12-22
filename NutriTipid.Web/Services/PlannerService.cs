@@ -209,6 +209,8 @@ public class PlannerService
         _db.SwapHistories.Add(swap);
         if (!main.Swaps.Contains(swap)) main.Swaps.Add(swap);
 
+        await ClearConfirmationAsync(userId, plan, req.Day, req.Slot);
+
         row.Meal = next;
         row.Swapped = true;
         SetTotals(plan, engine.Summarize(restored.Week, restored.FromHome), out var summary);
@@ -238,6 +240,7 @@ public class PlannerService
             _db.MealPlanDetails.Remove(old);
         }
         AddDetails(plan, req.Day, restored.Week[req.Day]);
+        await ClearConfirmationAsync(userId, plan, req.Day, 0);
         SetTotals(plan, loaded.Engine.Summarize(restored.Week, restored.FromHome), out var summary);
 
         if (!await TrySaveAsync())
@@ -295,6 +298,14 @@ public class PlannerService
             .Where(p => p.UserId == userId && p.Status == ActiveStatus)
             .OrderByDescending(p => p.PlanId)
             .FirstOrDefaultAsync();
+    }
+
+    /// <summary>A meal that changes is no longer the one the student confirmed: drop that record (saved with the plan).</summary>
+    private async Task ClearConfirmationAsync(int userId, MealPlan plan, int day, int slot)
+    {
+        var date = plan.StartDate.AddDays(day);
+        var rows = await _db.IntakeLogs.Where(l => l.UserId == userId && l.LogDate == date && l.PlanSlot == slot).ToListAsync();
+        _db.IntakeLogs.RemoveRange(rows);
     }
 
     // ---------- rows and details ----------

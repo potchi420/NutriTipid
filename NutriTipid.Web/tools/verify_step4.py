@@ -214,7 +214,8 @@ for rel in VIEWS:
 def inline_scripts(t):
     out = []
     for m in re.finditer(r"<script>(.*?)</script>", t, re.S):
-        out.append(m.group(1).replace("@@", "@").replace("@Html.Raw(boardJson)", "null").replace("@Html.Raw(weekJson)", "null"))
+        out.append(m.group(1).replace("@@", "@"))
+    out = [re.sub(r"@Html\.Raw\([^)]*\)", "null", x) for x in out]
     return out
 
 for rel in VIEWS + ("Views/Shared/_SessionBridge.cshtml",):

@@ -20,9 +20,9 @@ try {
 <main class="legal-wrap">
   <a class="back-link" href="/">&larr; Back to home</a>
   <h1>Privacy Policy</h1>
-  <p class="legal-meta">Last updated 8 November 2026. Written to meet the Data Privacy Act of 2012, Republic Act No. 10173.</p>
+  <p class="legal-meta">Last updated 22 December 2026. Written to meet the Data Privacy Act of 2012, Republic Act No. 10173.</p>
 
-  <p class="legal-lead">Short version: everything you type stays in this browser. We do not keep a copy on a server, we do not sell it, and clearing your browser data removes it for good.</p>
+  <p class="legal-lead">Short version: what you enter is stored in an online database so it follows your account across devices. We do not sell it, and clearing your browser data does not delete your account data.</p>
 
   <nav class="legal-toc" aria-label="Sections">
     <a href="#collect"><i>01</i>What we collect</a>
@@ -44,20 +44,20 @@ try {
     <h2><span class="n">01</span>What we collect</h2>
     <p>Only what the app needs to build a plan and show your progress:</p>
     <ul>
-      <li><b>Account details.</b> Name, email address, role, and the date you joined. Your password is checked in the browser and never saved.</li>
-      <li><b>Body and goal details.</b> Age, sex, height, weight, activity level, goal, and the targets computed from them.</li>
-      <li><b>Food and budget records.</b> Meals logged, swaps accepted, pesos spent, and the micronutrient estimates built from those meals.</li>
+      <li><b>Account details.</b> Name, email address, role, and the date you joined. Your password is stored only as a hash, never as readable text.</li>
+      <li><b>Body and goal details.</b> Age, sex, height, weight, target weight, activity level, goal, daily budget, allergies, health conditions, your clinic sharing choice, and the targets computed from them.</li>
+      <li><b>Food and budget records.</b> Meal plans, meals you confirm, food you add (including your own foods), swaps accepted, pesos spent, and the micronutrient estimates built from those meals.</li>
       <li><b>Weight entries.</b> The date and weight you add to the weight log, plus your target weight.</li>
-      <li><b>Preferences.</b> Light or dark mode, and the last page you opened.</li>
+      <li><b>Preferences.</b> Light or dark mode, and whether your plan adds extra rice.</li>
     </ul>
     <p>We do not ask for your student number, government ID, address, phone number, or payment details, and there is no field for them.</p>
   </section>
 
   <section id="where">
     <h2><span class="n">02</span>Where it is kept</h2>
-    <p>NutriTipid runs entirely in your browser. Everything above is written to your browser's local storage on this device, under four keys: <b>nutritipid-account</b>, <b>nutritipid-profile</b>, <b>nutritipid-weight</b>, and <b>nutritipid-theme</b>.</p>
-    <p>Nothing is uploaded. There is no account database, no cloud copy, and no analytics service reading over your shoulder. If you sign in on another device or another browser, you start with an empty profile, because the data never left the first one.</p>
-    <p>Local storage is not encrypted. Anyone who can open your browser profile on this device can read it, which is why we ask you not to use the app on a shared or borrowed computer.</p>
+    <p>Your account, profile, meal plans, food log, your own foods and weigh-ins are stored in an online PostgreSQL database hosted by Neon. The connection between the app and the database is encrypted.</p>
+    <p>Because the data is tied to your account, signing in on another device or another browser shows the same profile and records. There is no analytics service reading over your shoulder.</p>
+    <p>Your browser also keeps a sign-in cookie and copies of some of this data so pages can load. Anyone who can open your browser while you are signed in can see it, so log out on a shared or borrowed computer.</p>
   </section>
 
   <section id="why">
@@ -66,7 +66,6 @@ try {
       <li>To compute a weekly meal plan that fits your budget and your targets.</li>
       <li>To track adherence, spending, and weight so the progress page can show a real trend.</li>
       <li>To carry your theme choice and signed-in state between pages.</li>
-      <li>To answer you when you send feedback through the contact form.</li>
       <li>To study, in aggregate and without names, whether the planner actually helps students eat better. Only the summary numbers you choose to send us are used for this.</li>
     </ul>
     <p>We do not profile you for advertising, and we do not make automated decisions that affect your rights.</p>
@@ -76,8 +75,8 @@ try {
     <h2><span class="n">04</span>Legal bases under the Data Privacy Act</h2>
     <p>The Data Privacy Act of 2012 (Republic Act No. 10173) requires a lawful basis before personal data is processed. For NutriTipid:</p>
     <ul>
-      <li><b>Consent.</b> You tick the box at sign-up and you may withdraw at any time by deleting your data. Consent is the basis for storing your profile, meal records, and weight entries.</li>
-      <li><b>Explicit consent for sensitive personal information.</b> Weight, body measurements, and any health detail you enter count as sensitive personal information under Section 3 of the Act. We process them only because you chose to enter them, and only to compute your plan and show your trend.</li>
+      <li><b>Consent.</b> You tick the box at sign-up and you may withdraw at any time by asking the administrator to delete your data. Consent is the basis for storing your profile, meal records, and weight entries.</li>
+      <li><b>Explicit consent for sensitive personal information.</b> Weight, body measurements, and any health detail you enter count as sensitive personal information under Section 3 of the Act. We process them only because you chose to enter them, to compute your plan and show your trend, and, if you tick clinic sharing, to show University Clinic staff your report.</li>
       <li><b>Legitimate interest.</b> Keeping the app working, secure, and free of abuse, and improving the planner for the pilot.</li>
     </ul>
     <p>Under Section 16 of the Act, you may object to processing, and under Section 17 you may ask for a copy of your data. Section 08 below explains how.</p>
@@ -85,21 +84,22 @@ try {
 
   <section id="share">
     <h2><span class="n">05</span>Who sees it</h2>
-    <p>Nobody outside your device, unless you send it yourself.</p>
+    <p>You, and the people listed here.</p>
     <ul>
       <li>No selling, renting, or trading of personal data. Ever.</li>
       <li>No advertising networks, tracking pixels, or third party analytics.</li>
       <li>Web fonts are served from this site, not from an outside font service, so no request leaves for them.</li>
       <li>The Google button on the login and sign-up pages is decorative for now. Pressing it sends nothing and creates no Google session.</li>
-      <li>If you message the team through the contact form, the team reads that message. Nothing else is attached to it.</li>
-      <li>If the university clinic pilot enrolls you, clinic staff see only what you agree to share in person or in writing, not your browser data.</li>
+      <li>Neon hosts the database where your data is stored.</li>
+      <li>Only if you tick clinic sharing, University Clinic staff can see a read-only view: your name, email, budget, BMI, weigh-ins, weekly meal, calorie, spending and protein figures, and your planned dishes. Each time they open your report it is recorded in an access log. You can untick sharing on the profile page at any time.</li>
+      <li>Administrators can see each account's name, email, role and status in the app, see the access log, and manage the dishes and prices.</li>
     </ul>
   </section>
 
   <section id="keep">
     <h2><span class="n">06</span>How long we keep it</h2>
-    <p>Your data stays in your browser until you delete it. Clearing site data, using a private window, or resetting the browser removes it completely, and there is no copy left for us to recover.</p>
-    <p>Messages you send the team are kept only long enough to answer them and are deleted after that, unless you ask us to keep the thread.</p>
+    <p>Your account data is kept in the database until it is deleted there. Clearing your browser data removes only the copies on that device. To have your data deleted, ask the administrator.</p>
+    <p>Removing an account in the app blocks it from signing in, but the record and its data are currently kept until the administrator deletes them from the database.</p>
   </section>
 
   <section id="rights">
@@ -115,21 +115,21 @@ try {
       <li><b>File a complaint</b> with the National Privacy Commission.</li>
       <li><b>Be indemnified</b> for damages caused by a breach of the Act.</li>
     </ul>
-    <p>Because the data lives in your browser, most of these rights are already in your hands: edit any field on the profile page, and delete everything by clearing site data.</p>
+    <p>You can edit your profile details on the profile page. For a copy or for erasure of your data, ask the administrator.</p>
   </section>
 
   <section id="exercise">
     <h2><span class="n">08</span>Exercising your rights</h2>
-    <p>For access, correction, portability, or erasure of anything you cannot reach from the profile page, contact the Data Protection Officer through the <a class="inline" href="/#pilot">contact form</a> and mark the message <b>Data Privacy</b>.</p>
+    <p>For access, correction, portability, or erasure of anything you cannot reach from the profile page, contact the Data Protection Officer through your NutriTipid administrator and mark the request <b>Data Privacy</b>.</p>
     <p>We reply within fifteen working days. We may ask a question or two to confirm the request is really yours, but we will never ask for your password.</p>
   </section>
 
   <section id="security">
     <h2><span class="n">09</span>Security</h2>
-    <p>NutriTipid keeps data local on purpose: nothing to breach on a server, nothing to leak in transit. The tradeoff is that the security of your data depends on this device.</p>
+    <p>Passwords are stored only as a hash and the connection to the database is encrypted. No system is perfectly safe, and your account also depends on the care taken with this device.</p>
     <ul>
       <li>Use a password you do not reuse on other sites.</li>
-      <li>Do not use the app on a shared computer, or clear site data after you do.</li>
+      <li>Do not use the app on a shared computer, or log out after you do.</li>
       <li>Keep your device and browser updated.</li>
       <li>Log out before handing the device to someone else.</li>
     </ul>
@@ -138,25 +138,25 @@ try {
 
   <section id="minors">
     <h2><span class="n">10</span>Minors</h2>
-    <p>The pilot is built for college students, most of whom are eighteen or older. If you are below eighteen, use NutriTipid only with a parent or guardian and with their consent.</p>
-    <p>We do not knowingly process a child's personal data without that consent. If a guardian asks us to remove a minor's data, we will help them erase it from the device.</p>
+    <p>The pilot is built for college students and is for adults eighteen and over only. The profile form does not accept an age under eighteen.</p>
+    <p>We do not knowingly process a child's personal data. If a guardian asks us to remove a minor's data, we will delete it.</p>
   </section>
 
   <section id="storage">
     <h2><span class="n">11</span>Cookies and local storage</h2>
-    <p>No tracking cookies. The app uses browser local storage, which works like a cookie but is never sent to a server. It holds your theme choice, your signed-in name, your profile, and your weight log.</p>
-    <p>To clear it in Chrome, Edge, or Firefox: open settings, find site data for this site, and delete it. On a phone, clearing browsing data for the browser does the same. The app will open empty and you can start again.</p>
+    <p>No tracking cookies. A sign-in cookie keeps you logged in for up to seven days after your last visit, and a security cookie protects the forms. Browser local storage holds your theme choice and copies of your name, profile, meals, food log, weigh-ins and the dish board.</p>
+    <p>To clear it in Chrome, Edge, or Firefox: open settings, find site data for this site, and delete it. On a phone, clearing browsing data for the browser does the same. You will be signed out, and your account data stays in the database.</p>
   </section>
 
   <section id="changes">
     <h2><span class="n">12</span>Changes to this policy</h2>
-    <p>When the way NutriTipid handles data changes, this page changes first. The date at the top always shows the current version, and a material change is announced on the dashboard.</p>
+    <p>When the way NutriTipid handles data changes, this page changes first. The date at the top always shows the current version.</p>
     <p class="soft">The <a class="inline" href="/terms">Terms of Service</a> cover the rest of the agreement between you and the project.</p>
   </section>
 
   <section id="contact">
     <h2><span class="n">13</span>Contact and complaints</h2>
-    <p><b>Data Protection Officer, NutriTipid.</b> Reach the DPO through the <a class="inline" href="/#pilot">contact form</a> and mark the message Data Privacy.</p>
+    <p><b>Data Protection Officer, NutriTipid.</b> Reach the DPO through your NutriTipid administrator and mark the request Data Privacy.</p>
     <p>If you are not satisfied with our response, you may complain to the National Privacy Commission, 3rd Floor Delegation Building, PICC Complex, Roxas Boulevard, Pasay City. The commission accepts complaints through <b>privacy.gov.ph</b> and <b>complaints@@privacy.gov.ph</b>.</p>
   </section>
 </main>

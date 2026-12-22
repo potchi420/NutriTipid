@@ -60,6 +60,10 @@
     <div class="panel">
       <h2>Week summary</h2>
       <div class="meter" style="margin-top:14px">
+        <div class="top"><span>Meals as planned</span><span class="tabular" id="mealCap"></span></div>
+        <div class="bar" style="margin-top:8px"><i class="g" id="mealBar" style="width:0%"></i></div>
+      </div>
+      <div class="meter" style="margin-top:14px">
         <div class="top"><span>Calories</span><span class="tabular" id="calCap"></span></div>
         <div class="bar" style="margin-top:8px"><i class="y" id="calBar" style="width:0%"></i></div>
       </div>
@@ -72,16 +76,17 @@
         <div class="bar" style="margin-top:8px"><i class="g" id="proBar" style="width:0%"></i></div>
       </div>
       <p class="report-note" id="sumNote"></p>
+      <p class="report-note" id="dataNote"></p>
     </div>
     <div class="panel">
       <h2>Four weeks at a glance</h2>
       <div id="fwList"></div>
-      <p class="report-note">Every logged week sits on the same budget and calories scale.</p>
+      <p class="report-note">Share of each week's logged days that stayed within budget.</p>
     </div>
     <div class="panel" id="planPanel">
       <h2>Their 7-day plan</h2>
       <div id="planLines"></div>
-      <p class="report-note">Generated around their daily budget. Prices from the canteen board.</p>
+      <p class="report-note">Planned meals, not what was eaten. Prices from the canteen board.</p>
     </div>
   </div>
 
@@ -125,7 +130,9 @@
   document.getElementById("stBudget").textContent = "P" + p.budget;
   document.getElementById("stBudgetCap").textContent = "of P" + (p.budget * 7) + " for the whole week";
   document.getElementById("stWeight").textContent = p.weight.length ? p.weight[p.weight.length - 1].kg.toFixed(1) + " kg" : "\u2014";
-  document.getElementById("stWeightCap").textContent = "logged across " + p.weight.length + " weigh-ins";
+  document.getElementById("stWeightCap").textContent = p.weight.length
+    ? "logged across " + p.weight.length + " weigh-in" + (p.weight.length === 1 ? "" : "s")
+    : "No weigh-ins yet";
   var pill = document.getElementById("patBmi");
   if (p.bmi && p.bmiCat) {
     pill.textContent = p.bmi.toFixed(1) + " \u00B7 " + p.bmiCat[0];
@@ -137,13 +144,6 @@
      The weight chart above stays month-wide; meters and plan follow
      the selected week. */
   var weekTabs = document.getElementById("weekTabs");
-  var calCap = document.getElementById("calCap");
-  var calBar = document.getElementById("calBar");
-  var budCap = document.getElementById("budCap");
-  var budBar = document.getElementById("budBar");
-  var proCap = document.getElementById("proCap");
-  var proBar = document.getElementById("proBar");
-  var sumNote = document.getElementById("sumNote");
   var weightDelta = document.getElementById("weightDelta");
   var planLines = document.getElementById("planLines");
   p.weeks.forEach(function (w, i) {
@@ -160,7 +160,7 @@
      green. built once since the four weeks never change */
   var fwList = document.getElementById("fwList");
   p.weeks.forEach(function (w) {
-    var s = w.summary || { budgetPct: 0 };
+    var share = w.summary ? w.summary.budgetPct : null;
     var row = document.createElement("div");
     row.className = "fw-row";
     var lab = document.createElement("span");
@@ -169,12 +169,12 @@
     var bar = document.createElement("div");
     bar.className = "bar";
     var fill = document.createElement("i");
-    fill.className = s.budgetPct === 100 ? "g" : "y";
-    fill.style.width = Math.min(100, s.budgetPct) + "%";
+    fill.className = share === 100 ? "g" : "y";
+    fill.style.width = Math.min(100, share || 0) + "%";
     bar.appendChild(fill);
     var num = document.createElement("span");
     num.className = "tabular";
-    num.textContent = s.budgetPct + "%";
+    num.textContent = share === null ? "No data" : share + "%";
     row.appendChild(lab); row.appendChild(bar); row.appendChild(num);
     fwList.appendChild(row);
   });
@@ -183,26 +183,39 @@
       r.classList.toggle("is-cur", j === cur);
     });
   }
-  /* a week with a plan but no day reached yet has no summary */
-  var EMPTY = { n: 0, withinBudget: 0, avgSpend: 0, avgKcal: 0, kcalPct: 0, proteinHits: 0, avgProtein: 0, budgetPct: 0, proteinPct: 0 };
+  function put(id, text) { document.getElementById(id).textContent = text; }
+  function fill(id, v) { document.getElementById(id).style.width = Math.min(100, v || 0) + "%"; }
   function renderWeek(i) {
     var w = p.weeks[i] || { plan: [], summary: null };
-    var s = w.summary || EMPTY;
-    document.getElementById("stCal").textContent = s.avgKcal.toLocaleString();
-    document.getElementById("stCalCap").textContent = "avg. kcal vs " + p.kcalTarget.toLocaleString() + " target";
-    document.getElementById("stPlan").textContent = s.withinBudget + " of " + s.n;
-    document.getElementById("stPlanCap").textContent = "days within the P" + p.budget + " budget";
-    calCap.textContent = s.avgKcal.toLocaleString() + " avg. vs " + p.kcalTarget.toLocaleString() + " target";
-    calBar.style.width = Math.min(100, s.kcalPct) + "%";
-    budCap.textContent = s.withinBudget + " of " + s.n + " days within P" + p.budget;
-    budBar.style.width = s.budgetPct + "%";
-    proCap.textContent = s.proteinHits + " of " + s.n + " days hit " + p.proteinGoal + "g \u00B7 avg " + s.avgProtein + "g";
-    proBar.style.width = s.proteinPct + "%";
-    sumNote.textContent = "P" + s.avgSpend + " per day avg. spend.";
-    if (!w.summary) sumNote.textContent = "No meals logged or planned yet.";
+    var s = w.summary;
+    var meals = s && s.meals.pct !== null ? s.meals : null;
+    var n = s ? s.loggedDays : 0;
+    var days = " logged day" + (n === 1 ? "" : "s");
+    put("stCal", s && s.avgKcal !== null ? s.avgKcal.toLocaleString() : "\u2014");
+    put("stCalCap", "avg. kcal vs " + p.kcalTarget.toLocaleString() + " target");
+    put("stPlan", meals ? meals.confirmed + " of " + meals.planned : "\u2014");
+    put("stPlanCap", meals ? "meals eaten as planned" : "No planned meals confirmed to compare.");
+    put("mealCap", meals ? meals.pct + "%" : "\u2014");
+    fill("mealBar", meals ? meals.pct : 0);
+    put("calCap", s && s.avgKcal !== null ? s.avgKcal.toLocaleString() + " avg. vs " + p.kcalTarget.toLocaleString() + " target" : "\u2014");
+    fill("calBar", s ? s.kcalPct : 0);
+    put("budCap", s ? s.withinBudget + " of " + n + days + " within P" + p.budget : "\u2014");
+    fill("budBar", s ? s.budgetPct : 0);
+    put("proCap", s ? s.proteinHits + " of " + n + " hit " + p.proteinGoal + "g \u00B7 avg " + s.avgProtein + "g" : "\u2014");
+    fill("proBar", s ? s.proteinPct : 0);
+    put("sumNote", s ? "P" + s.avgSpend + " per logged day avg. spend. Only confirmed meals and added food are counted."
+      : "Nothing confirmed or added this week yet.");
+    put("dataNote", s && s.missing ? "Some logged foods have no full nutrient data, so protein may read low." : "");
     weightDelta.textContent = !p.weight.length ? "No weigh-ins logged yet."
-      : (p.weightDelta < 0 ? "Down " + Math.abs(p.weightDelta) : p.weightDelta > 0 ? "Up " + p.weightDelta : "Level") + " kg across " + p.weight.length + " weigh-ins.";
+      : p.weight.length === 1 ? "One weigh-in so far."
+      : (p.weightDelta < 0 ? "Down " + Math.abs(p.weightDelta) + " kg" : p.weightDelta > 0 ? "Up " + p.weightDelta + " kg" : "Level") + " across " + p.weight.length + " weigh-ins.";
     planLines.innerHTML = "";
+    if (!w.plan.length) {
+      var none = document.createElement("p");
+      none.className = "report-note";
+      none.textContent = "No meal plan stored for this week.";
+      planLines.appendChild(none);
+    }
     w.plan.forEach(function (day) {
       var row = document.createElement("div");
       row.className = "plan-line";

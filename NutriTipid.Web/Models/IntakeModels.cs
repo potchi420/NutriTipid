@@ -11,7 +11,10 @@ public class IntakeWeekDto
     public List<IntakeFoodDto> Picks { get; set; } = new();
     /// <summary>The student's own foods.</summary>
     public List<IntakeFoodDto> Foods { get; set; } = new();
+    /// <summary>The servings the student added (confirmed planned meals are in Stats.Days[].Meals).</summary>
     public List<IntakeEntryDto> Entries { get; set; } = new();
+    /// <summary>The planned meals and every computed figure, from StatsService.</summary>
+    public StatsDto Stats { get; set; } = null!;
 }
 
 public class IntakeFoodDto
@@ -50,6 +53,14 @@ public class IntakeEntryDto
 }
 
 // ---------- request bodies ----------
+
+public class ConfirmRequest
+{
+    /// <summary>yyyy-MM-dd inside the current week, not in the future; empty means today.</summary>
+    public string? Date { get; set; }
+    /// <summary>Planner slot 0 to 4, null for every planned meal of the day.</summary>
+    public int? Slot { get; set; }
+}
 
 public class AddIntakeRequest
 {
