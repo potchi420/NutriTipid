@@ -248,6 +248,13 @@ public class ProfileController : Controller
             }
         }
 
+        // A saved profile can change the targets, budget or allergies: the planner builds a new week next time.
+        var activePlans = await _db.MealPlans.Where(x => x.UserId == me.Id && x.Status == "Active").ToListAsync();
+        foreach (var plan in activePlans)
+        {
+            plan.Status = "Archived";
+        }
+
         try
         {
             await _db.SaveChangesAsync();

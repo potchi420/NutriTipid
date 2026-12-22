@@ -218,7 +218,8 @@ def check_files():
             for o, c in ("{}", "()", "[]"):
                 if t.count(o) != t.count(c):
                     err("%s: unbalanced %s%s (%d vs %d)" % (rel, o, c, t.count(o), t.count(c)))
-            if re.search(r"=\s*-?\d+\.\d+(?![\dm])", t):
+            # entity and seed money/nutrient values are decimal; elsewhere (nutrition, planner) doubles are normal
+            if rel.replace("\\", "/").startswith("Data/") and re.search(r"=\s*-?\d+\.\d+(?![\dm])", t):
                 err(rel + ": decimal literal without m suffix")
     print("files: %d .cs files checked" % n)
 

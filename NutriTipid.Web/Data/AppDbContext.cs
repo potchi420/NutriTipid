@@ -168,7 +168,11 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>
             e.Property(x => x.ServingGrams).HasPrecision(6, 1);
             e.Property(x => x.Price).HasPrecision(6, 2);
             e.Property(x => x.IsActive).HasDefaultValue(true);
-            e.HasIndex(x => x.Name).IsUnique();
+            // Board dish names are unique; students' own foods (OwnerUserId set) may repeat a name.
+            e.HasIndex(x => x.Name).IsUnique().HasFilter("\"OwnerUserId\" IS NULL");
+            e.HasIndex(x => x.OwnerUserId);
+            e.HasOne(x => x.Owner).WithMany()
+                .HasForeignKey(x => x.OwnerUserId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Category).WithMany(c => c.FoodItems)
                 .HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Source).WithMany(s => s.FoodItems)

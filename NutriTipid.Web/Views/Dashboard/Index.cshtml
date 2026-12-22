@@ -11,6 +11,7 @@
 @await Html.PartialAsync("_AppHeader")
 
 <main class="dash-wrap">
+  @Html.AntiForgeryToken()
   <div class="dash-top">
     <div>
       <h1 id="dashTitle">Today.</h1>
@@ -36,7 +37,7 @@
       <div class="hero-num tabular" id="kcalIn">0</div>
       <p class="hero-cap" id="kcalCap">target 1,500</p>
       <div class="bar" style="margin-top:12px"><i class="y" id="kcalBar" style="width:0%"></i></div>
-      <p class="hero-cap tabular" style="margin-top:12px">1,574 kcal avg this week</p>
+      <p class="hero-cap tabular" id="kcalAvg" style="margin-top:12px">0 kcal avg this week</p>
     </div>
     <div class="panel">
       <h2>Plan</h2>
@@ -47,10 +48,10 @@
     </div>
     <div class="panel">
       <h2>Weight</h2>
-      <div class="hero-num tabular" id="wtNum">69.8</div>
-      <p class="hero-cap" id="wtCap">kg now, down 2.7kg since Sep 1</p>
-      <div class="bar" style="margin-top:12px"><i class="g" id="wtBar" style="width:17%"></i></div>
-      <p class="hero-cap" style="margin-top:12px">pace 0.7kg this month, steady</p>
+      <div class="hero-num tabular" id="wtNum">&mdash;</div>
+      <p class="hero-cap" id="wtCap">No weigh-ins yet</p>
+      <div class="bar" style="margin-top:12px"><i class="g" id="wtBar" style="width:0%"></i></div>
+      <p class="hero-cap" id="wtPace" style="margin-top:12px"></p>
     </div>
   </div>
 
@@ -152,7 +153,9 @@
 <script src="~/assets/js/board.js"></script>
 <script src="~/assets/js/foods.js"></script>
 <script>
-/* Dashboard home prototype: mock only. One week object, day cycler. */
+/* Dashboard home: this week's saved meal plan plus the servings logged in the
+   database (/api/intake), with a day cycler. The session bridge mirrors both
+   into localStorage before this script runs. */
 (function () {
   "use strict";
 
@@ -165,35 +168,10 @@
     }
   } catch (e) {}
 
-  /* short display names and visuals live here, allergens come from the
-     shared catalogue through src. Pandesal is not on the board, so it
-     carries its own tag */
-  var EAT = [
-    { n: "Lugaw", p: 15, k: 280, dot: "L", c: "#8A6D1B", src: "Lugaw" },
-    { n: "Monggo", p: 35, k: 520, dot: "M", c: "#E8A415", ink: "#1A2E22", src: "Ginisang Monggo" },
-    { n: "Adobo", p: 40, k: 520, dot: "A", c: "#5F6F65", src: "Chicken Adobo" },
-    { n: "Tinola", p: 45, k: 460, dot: "T", c: "#3E8E7E", src: "Chicken Tinola" },
-    { n: "Kangkong", p: 25, k: 320, dot: "K", c: "#4C7A45", src: "Adobong Kangkong" },
-    { n: "Arroz caldo w/ egg", p: 30, k: 420, dot: "A", c: "#1F9D55", src: "Arroz caldo w/ egg" },
-    { n: "Pandesal & kapeng barako", p: 0, k: 240, dot: "B", c: "#5F6F65", al: ["Wheat"] }
-  ];
-  /* allergen groups of a dish: custom foods carry their own, board dishes
-     read the catalogue with any admin edit on top */
-  function alOf(dish) {
-    if (dish.custom || !dish.src) return dish.al || [];
-    var meta = window.NutriTipidBoard ? NutriTipidBoard.metaOf(dish.src) : null;
-    if (meta && Array.isArray(meta.al)) return meta.al;
-    /* src may be an old prototype name, find() resolves it through the aliases */
-    var hit = window.NutriTipidFoods && NutriTipidFoods.find ? NutriTipidFoods.find(dish.src) : null;
-    return hit ? hit.al || [] : [];
-  }
+  /* allergens come with each dish from the server */
   function blockedBy(dish) {
-    return window.NutriTipid ? NutriTipid.allergenConflicts(alOf(dish)) : [];
+    return window.NutriTipid ? NutriTipid.allergenConflicts(dish.al || []) : [];
   }
-  /* Slots follow the paper: budget covers what is bought on campus
-     (2 meals + a snack); breakfast is from home at P0. Saturday shows
-     the bought-breakfast + over-budget day on purpose. */
-  var DAY_MEALS = [[6, 1, 4, 0], [6, 3, 4, 0], [6, 2, 1, 0], [6, 1, 2, 0], [6, 3, 4, 5], [5, 2, 4, 0], [6, 3, 2, 0]];
   var DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   var SLOTS = ["Breakfast", "Lunch", "Dinner", "Snack"];
   var KCAL_TARGET = window.NutriTipid ? NutriTipid.kcalTarget() : 1500;
@@ -205,7 +183,76 @@
     if (saved && saved.budget >= 50) budget = Math.round(saved.budget);
   } catch (e) {}
 
-  var idx = 3;
+  function readJson(key) {
+    try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return null; }
+  }
+  function dayNumber(iso) {
+    var p = String(iso).split("-");
+    return Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2])) / 86400000;
+  }
+  function isoFromDay(n) {
+    return new Date(n * 86400000).toISOString().slice(0, 10);
+  }
+  function localToday() {
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  /* The week as the server sends it: quick picks, your own foods and every
+     logged serving. Monday is day 0. */
+  var intake = { today: localToday(), weekStart: "", picks: [], entries: [] };
+  var customFoods = [];
+  function mondayOf(iso) {
+    var n = dayNumber(iso);
+    return isoFromDay(n - ((new Date(n * 86400000).getUTCDay() + 6) % 7));
+  }
+  var savedIntake = readJson("nutritipid-intake");
+  if (savedIntake && Array.isArray(savedIntake.entries) && Array.isArray(savedIntake.picks)) intake = savedIntake;
+  if (!intake.weekStart) intake.weekStart = mondayOf(intake.today);
+  var savedFoods = readJson("nutritipid-foods");
+  if (Array.isArray(savedFoods)) customFoods = savedFoods;
+
+  function todayIdx() {
+    return Math.max(0, Math.min(6, dayNumber(intake.today) - dayNumber(intake.weekStart)));
+  }
+  function dayDate(day) {
+    return isoFromDay(dayNumber(intake.weekStart) + day);
+  }
+
+  /* This week's saved plan: seven days of meal rows, empty days without one. */
+  var planRows = [];
+  var savedWeek = readJson("nutritipid-week");
+  if (savedWeek && Array.isArray(savedWeek.rows) && savedWeek.startDate === intake.weekStart) planRows = savedWeek.rows;
+
+  function initialOf(name) {
+    var first = String(name || "").trim().charAt(0);
+    return first ? first.toUpperCase() : "?";
+  }
+  function planDishes(day, slot) {
+    return (planRows[day] || []).filter(function (r) { return r.slot === SLOTS[slot]; }).map(function (r) {
+      return {
+        n: r.meal,
+        p: r.price,
+        k: Math.round(r.kcal),
+        dot: r.dot || initialOf(r.meal),
+        c: r.color || "var(--stamp)",
+        ink: r.ink
+      };
+    });
+  }
+  /* a logged serving or a list entry, ready to draw */
+  function asDish(f) {
+    return {
+      n: f.n, p: f.p, k: Math.round(f.k), serving: f.serving, dot: f.dot, c: f.c, ink: f.ink,
+      al: f.al || [], custom: !!f.custom
+    };
+  }
+  function slotRead(day, slot) {
+    var date = dayDate(day);
+    return intake.entries.filter(function (e) { return e.date === date && e.slot === slot; });
+  }
+
+  var idx = todayIdx();
   var dashTitle = document.getElementById("dashTitle");
   var dateLabel = document.getElementById("dateLabel");
   var pesosLeft = document.getElementById("pesosLeft");
@@ -215,90 +262,41 @@
   var kcalBar = document.getElementById("kcalBar");
   var mealSecs = document.getElementById("mealSecs");
 
-  /* Intake logging: planned board is fixed, added servings are editable.
-     Persisted like the tracker in plain per-day-slot lists. */
-  var intake = {};
-  try {
-    var savedIntake = JSON.parse(localStorage.getItem("nutritipid-intake") || "null");
-    if (savedIntake && typeof savedIntake === "object") intake = savedIntake;
-  } catch (e) {}
-  function slotList(day, slot) {
-    var d = intake[String(day)];
-    if (!d || typeof d !== "object") d = intake[String(day)] = {};
-    if (!Array.isArray(d[slot])) d[slot] = [];
-    return d[slot];
-  }
-  function saveIntake() {
+  /* Take the server's week and keep the local copies the assistant reads. */
+  function applyWeek(data) {
+    if (!data || !Array.isArray(data.entries)) return;
+    var wasToday = idx === todayIdx();
+    customFoods = data.foods || [];
+    intake = { today: data.today, weekStart: data.weekStart, picks: data.picks || [], entries: data.entries };
+    if (savedWeek && savedWeek.startDate !== intake.weekStart) planRows = [];
+    if (wasToday) idx = todayIdx();
     try {
       localStorage.setItem("nutritipid-intake", JSON.stringify(intake));
+      localStorage.setItem("nutritipid-foods", JSON.stringify(customFoods));
     } catch (e) {}
   }
 
-  /* Your own foods live beside the board. Board dishes keep number refs so
-     saved days stay readable; your foods use string ids. Nutrition stays
-     calories and price only, because the macros are derived from kcal. */
-  var FOODS_KEY = "nutritipid-foods";
-  var customFoods = [];
-  try {
-    var savedFoods = JSON.parse(localStorage.getItem(FOODS_KEY) || "null");
-    if (Array.isArray(savedFoods)) {
-      customFoods = savedFoods.filter(function (f) {
-        return f && typeof f.id === "string" && typeof f.n === "string" &&
-          isFinite(f.k) && isFinite(f.p);
-      }).map(function (f) {
-        return {
-          id: f.id,
-          n: f.n,
-          serving: typeof f.serving === "string" ? f.serving : "",
-          k: Number(f.k),
-          p: Number(f.p),
-          al: window.NutriTipid ? NutriTipid.normalizeAllergens(f.al) : []
-        };
+  /* The server. Every POST carries the antiforgery token; answers are
+     {ok, message, field, data}. Requests run one after another. */
+  var GENERIC = "Something went wrong. Try again.";
+  var queue = Promise.resolve();
+  function api(method, url, body) {
+    var run = function () {
+      var opts = { method: method, credentials: "same-origin", headers: { "Accept": "application/json" } };
+      if (method === "POST") {
+        var tokenEl = document.querySelector('input[name="__RequestVerificationToken"]');
+        opts.headers["Content-Type"] = "application/json";
+        opts.headers["RequestVerificationToken"] = tokenEl ? tokenEl.value : "";
+        opts.body = JSON.stringify(body || {});
+      }
+      return fetch(url, opts).then(function (res) {
+        if (!res.ok) throw new Error("request failed");
+        return res.json();
       });
-    }
-  } catch (e) {}
-  function saveFoods() {
-    try {
-      localStorage.setItem(FOODS_KEY, JSON.stringify(customFoods));
-    } catch (e) {}
-  }
-  function customFood(id) {
-    for (var i = 0; i < customFoods.length; i++) {
-      if (customFoods[i].id === id) return customFoods[i];
-    }
-    return null;
-  }
-  function nextFoodId() {
-    var max = 0;
-    customFoods.forEach(function (f) {
-      var m = /^cf-(\d+)$/.exec(f.id);
-      if (m) max = Math.max(max, parseInt(m[1], 10));
-    });
-    return "cf-" + (max + 1);
-  }
-  function initialOf(name) {
-    var first = String(name || "").trim().charAt(0);
-    return first ? first.toUpperCase() : "?";
-  }
-  /* One resolver for both kinds of ref. A food missing from the store still
-     renders as an empty row so it can be removed from the day. */
-  function dishFor(ref) {
-    if (typeof ref === "number") return EAT[ref] || EAT[0];
-    var f = customFood(ref);
-    if (!f) {
-      return { n: "Removed food", p: 0, k: 0, dot: "?", c: "var(--muted)", custom: true, gone: true };
-    }
-    return {
-      n: f.n,
-      p: f.p,
-      k: f.k,
-      serving: f.serving || "1 serving",
-      dot: initialOf(f.n),
-      c: "var(--stamp)",
-      ink: "var(--primary-ink)",
-      al: f.al || [],
-      custom: true
     };
+    var next = queue.then(run, run);
+    queue = next.catch(function () {});
+    return next;
   }
 
   var addSheet = document.getElementById("addSheet");
@@ -326,7 +324,7 @@
   var lastFocus = null;
 
   function syncAddNote() {
-    var list = slotList(addCtx.day, addCtx.slot);
+    var list = slotRead(addCtx.day, addCtx.slot);
     addNote.textContent = list.length
       ? list.length + " serving" + (list.length === 1 ? "" : "s") + " added to " + SLOTS[addCtx.slot] + " today."
       : "Nothing added yet. Planned meals stay fixed.";
@@ -337,7 +335,7 @@
       : "Add to " + SLOTS[addCtx.slot];
   }
   var rowSeq = 0;
-  function sheetRow(dish, ref) {
+  function sheetRow(dish, food) {
     var bad = blockedBy(dish);
     var div = document.createElement("div");
     div.className = "meal" + (bad.length ? " is-blocked" : "");
@@ -381,19 +379,19 @@
     }
     pill.addEventListener("click", function () {
       if (pill.getAttribute("aria-disabled") === "true") return;
-      addFood(ref);
+      addFood(food);
     });
     var actions = document.createElement("div");
     actions.className = "meal-actions";
     actions.appendChild(pill);
-    if (dish.custom && !dish.gone) {
+    if (dish.custom) {
       var del = document.createElement("button");
       del.type = "button";
       del.className = "sheet-remove";
       del.textContent = "Remove";
       del.setAttribute("aria-label", "Remove " + dish.n + " from your foods");
       del.addEventListener("click", function () {
-        askRemoveFood(ref, div);
+        askRemoveFood(food.id, div);
       });
       actions.appendChild(del);
     }
@@ -404,29 +402,25 @@
   function renderAddList() {
     addList.innerHTML = "";
     customFoods.forEach(function (food) {
-      addList.appendChild(sheetRow(dishFor(food.id), food.id));
+      addList.appendChild(sheetRow(asDish(food), food));
     });
-    EAT.forEach(function (dish, di) {
-      addList.appendChild(sheetRow(dish, di));
+    intake.picks.forEach(function (food) {
+      addList.appendChild(sheetRow(asDish(food), food));
     });
   }
   function closeRemoveConfirm() {
     var box = addList.querySelector(".remove-confirm");
     if (box) box.remove();
   }
-  function servingsFor(id) {
-    var count = 0;
-    Object.keys(intake).forEach(function (day) {
-      var slots = intake[day];
-      if (!slots || typeof slots !== "object") return;
-      Object.keys(slots).forEach(function (slot) {
-        if (!Array.isArray(slots[slot])) return;
-        slots[slot].forEach(function (ref) {
-          if (ref === id) count++;
-        });
-      });
-    });
-    return count;
+  function customFood(id) {
+    for (var i = 0; i < customFoods.length; i++) {
+      if (customFoods[i].id === id) return customFoods[i];
+    }
+    return null;
+  }
+  /* servings of one of your foods in this week's days */
+  function servingsFor(foodId) {
+    return intake.entries.filter(function (e) { return e.foodId === foodId; }).length;
   }
   /* Your foods can leave the list, but ask first and say what else goes. */
   function askRemoveFood(id, row) {
@@ -437,7 +431,7 @@
     closeRemoveConfirm();
     var food = customFood(id);
     if (!food) return;
-    var count = servingsFor(id);
+    var count = servingsFor(food.foodId);
     var box = document.createElement("div");
     box.className = "remove-confirm";
     var text = document.createElement("p");
@@ -477,23 +471,18 @@
   }
   function removeFood(id) {
     var food = customFood(id);
-    var name = food ? food.n : "Food";
-    customFoods = customFoods.filter(function (f) { return f.id !== id; });
-    saveFoods();
-    Object.keys(intake).forEach(function (day) {
-      var slots = intake[day];
-      if (!slots || typeof slots !== "object") return;
-      Object.keys(slots).forEach(function (slot) {
-        if (!Array.isArray(slots[slot])) return;
-        slots[slot] = slots[slot].filter(function (ref) { return ref !== id; });
-      });
+    if (!food) return;
+    api("POST", "/api/intake/foods/" + food.foodId + "/remove").then(function (res) {
+      if (!res.ok) { addNote.textContent = res.message || GENERIC; return; }
+      applyWeek(res.data);
+      render();
+      renderAddList();
+      syncAddNote();
+      addNote.textContent = food.n + " removed from your foods.";
+      customToggle.focus();
+    }).catch(function () {
+      addNote.textContent = GENERIC;
     });
-    saveIntake();
-    render();
-    renderAddList();
-    syncAddNote();
-    addNote.textContent = name + " removed from your foods.";
-    customToggle.focus();
   }
   function resetCustomForm() {
     customForm.reset();
@@ -529,13 +518,17 @@
     resetCustomForm();
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
-  function addFood(ref) {
-    if (blockedBy(dishFor(ref)).length) return;
-    var list = slotList(addCtx.day, addCtx.slot);
-    list.push(ref);
-    saveIntake();
-    syncAddNote();
-    render();
+  function addFood(food) {
+    if (blockedBy(asDish(food)).length) return;
+    var slot = addCtx.slot, day = addCtx.day;
+    api("POST", "/api/intake", { date: dayDate(day), slot: slot, foodId: food.foodId, pick: food.pick || null }).then(function (res) {
+      if (!res.ok) { addNote.textContent = res.message || GENERIC; return; }
+      applyWeek(res.data);
+      syncAddNote();
+      render();
+    }).catch(function () {
+      addNote.textContent = GENERIC;
+    });
   }
   function openCustom() {
     closeRemoveConfirm();
@@ -556,6 +549,8 @@
     cfMsg.classList.add("is-error");
     if (field) field.focus();
   }
+  var cfSave = document.getElementById("cfSave");
+  var savingFood = false;
   customToggle.addEventListener("click", openCustom);
   cfBack.addEventListener("click", closeCustom);
   customForm.addEventListener("submit", function (e) {
@@ -573,23 +568,32 @@
     });
     var hit = window.NutriTipid ? NutriTipid.allergenConflicts(contains) : [];
     if (hit.length) { customError(NutriTipid.allergenReason(hit) + " It was not saved or added.", null); return; }
-    customFoods.push({
-      id: nextFoodId(),
-      n: name,
-      serving: serving,
-      k: Math.min(3000, Math.max(1, Math.round(kcal))),
-      p: Math.min(999, Math.max(0, Math.round(price))),
-      al: contains
+    if (savingFood) return;
+    savingFood = true;
+    cfSave.disabled = true;
+    api("POST", "/api/intake/foods", {
+      date: dayDate(addCtx.day), slot: addCtx.slot, name: name, serving: serving,
+      kcal: kcal, price: price, allergens: contains
+    }).then(function (res) {
+      savingFood = false;
+      cfSave.disabled = false;
+      if (!res.ok) {
+        var fields = { name: cfName, kcal: cfKcal, price: cfPrice };
+        customError(res.message || GENERIC, fields[res.field] || null);
+        return;
+      }
+      applyWeek(res.data);
+      render();
+      resetCustomForm();
+      renderAddList();
+      setAddTitle();
+      syncAddNote();
+      customToggle.focus();
+    }).catch(function () {
+      savingFood = false;
+      cfSave.disabled = false;
+      customError(GENERIC, null);
     });
-    saveFoods();
-    slotList(addCtx.day, addCtx.slot).push(customFoods[customFoods.length - 1].id);
-    saveIntake();
-    render();
-    resetCustomForm();
-    renderAddList();
-    setAddTitle();
-    syncAddNote();
-    customToggle.focus();
   });
   [cfName, cfServing, cfKcal, cfPrice].forEach(function (field) {
     field.addEventListener("input", function () {
@@ -620,43 +624,44 @@
     }, { price: 0, kcal: 0 });
   }
 
-  /* read only view of a day slot, render must not create entries */
-  function slotRead(day, slot) {
-    var d = intake[String(day)];
-    return d && Array.isArray(d[slot]) ? d[slot] : [];
+  /* every dish of a day: the planned meals then the logged servings */
+  function dayDishes(day) {
+    var res = [];
+    SLOTS.forEach(function (_, s) {
+      res = res.concat(planDishes(day, s), slotRead(day, s).map(asDish));
+    });
+    return res;
   }
 
-  /* saved weigh-ins first, the sample rows are the fallback */
-  var wStore = null;
-  try { wStore = JSON.parse(localStorage.getItem("nutritipid-weight") || "null"); } catch (e) {}
-  var wEntryPool = [
-    { date: "2026-09-01", label: "Sep 1", kg: 72.5 },
-    { date: "2026-09-05", label: "Sep 5", kg: 72.1 },
-    { date: "2026-09-10", label: "Sep 10", kg: 71.8 },
-    { date: "2026-09-15", label: "Sep 15", kg: 71.0 },
-    { date: "2026-09-29", label: "Sep 29", kg: 69.8 }
-  ];
-  var wEntries = wStore && Array.isArray(wStore.entries) && wStore.entries.length
-    ? wStore.entries.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; })
-    : wEntryPool;
-  var wFirst = wEntries[0];
-  var wLast = wEntries[wEntries.length - 1];
-  var wTarget = wStore && typeof wStore.targetKg === "number" ? wStore.targetKg : 57;
-  var wChange = wLast.kg - wFirst.kg;
-  var wPct = wTarget - wFirst.kg === 0
-    ? 0
-    : Math.max(0, Math.min(100, Math.round((wLast.kg - wFirst.kg) / (wTarget - wFirst.kg) * 100)));
-  document.getElementById("wtNum").textContent = wLast.kg.toFixed(1);
-  document.getElementById("wtCap").textContent = "kg now, " +
-    (wChange < 0 ? "down " : wChange > 0 ? "up " : "") +
-    Math.abs(wChange).toFixed(1) + "kg since " + wFirst.label;
-  document.getElementById("wtBar").style.width = wPct + "%";
+  /* the weigh-ins saved in the database, mirrored by the session bridge */
+  (function () {
+    var store = readJson("nutritipid-weight");
+    var rows = store && Array.isArray(store.entries) ? store.entries.slice() : [];
+    rows.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    if (!rows.length) return;
+    var first = rows[0];
+    var last = rows[rows.length - 1];
+    var target = store && typeof store.targetKg === "number" ? store.targetKg : null;
+    var change = last.kg - first.kg;
+    var pct = target === null || target - first.kg === 0
+      ? 0
+      : Math.max(0, Math.min(100, Math.round((last.kg - first.kg) / (target - first.kg) * 100)));
+    document.getElementById("wtNum").textContent = last.kg.toFixed(1);
+    document.getElementById("wtCap").textContent = "kg now, " +
+      (change < 0 ? "down " : change > 0 ? "up " : "") +
+      Math.abs(change).toFixed(1) + "kg since " + first.label;
+    document.getElementById("wtBar").style.width = pct + "%";
+    var recent = rows.filter(function (r) { return dayNumber(r.date) >= dayNumber(last.date) - 30; });
+    var pace = Math.abs(Math.round((last.kg - recent[0].kg) * 10) / 10);
+    document.getElementById("wtPace").textContent = "pace " + pace.toFixed(1) + "kg this month" +
+      (pace >= 0.2 && pace <= 3 ? ", steady" : "");
+  })();
 
   function render() {
     var slots = SLOTS.map(function (_, s) {
-      var rows = [{ d: dishFor(DAY_MEALS[idx][s]), extra: false, key: -1 }];
-      slotList(idx, s).forEach(function (ref, pos) {
-        rows.push({ d: dishFor(ref), extra: true, key: pos });
+      var rows = planDishes(idx, s).map(function (d) { return { d: d, extra: false, logId: 0 }; });
+      slotRead(idx, s).forEach(function (e) {
+        rows.push({ d: asDish(e), extra: true, logId: e.logId });
       });
       return rows;
     });
@@ -666,16 +671,18 @@
     });
     var t = dayTotals(all);
     var left = budget - t.price;
-    var weekSpend = 0;
+    var weekSpend = 0, weekKcal = 0, loggedDays = 0;
     for (var wday = 0; wday <= idx; wday++) {
-      for (var wslot = 0; wslot < 4; wslot++) {
-        weekSpend += dishFor(DAY_MEALS[wday][wslot]).p;
-        slotRead(wday, wslot).forEach(function (ref) { weekSpend += dishFor(ref).p; });
-      }
+      var dishes = dayDishes(wday);
+      var sum = dayTotals(dishes);
+      weekSpend += sum.price;
+      if (dishes.length && wday <= todayIdx()) { weekKcal += sum.kcal; loggedDays++; }
     }
+    document.getElementById("kcalAvg").textContent =
+      (loggedDays ? Math.round(weekKcal / loggedDays) : 0).toLocaleString() + " kcal avg this week";
     var weekLeft = budget * 7 - weekSpend;
-    dashTitle.textContent = idx === 3 ? "Today." : DAY_NAMES[idx] + ".";
-    dateLabel.textContent = idx === 3 ? "Today" : DAY_NAMES[idx];
+    dashTitle.textContent = idx === todayIdx() ? "Today." : DAY_NAMES[idx] + ".";
+    dateLabel.textContent = idx === todayIdx() ? "Today" : DAY_NAMES[idx];
     if (left < 0) {
       pesosLeft.textContent = "\u2212P" + -left;
       pesosLeft.classList.add("is-over");
@@ -734,9 +741,7 @@
         var sub;
         if (d.custom) {
           sub = document.createElement("span");
-          sub.textContent = d.gone
-            ? "Not in your foods anymore"
-            : (d.serving ? d.serving + " \u00B7 " : "") + "Your food";
+          sub.textContent = (d.serving ? d.serving + " \u00B7 " : "") + "Your food";
           who.appendChild(sub);
         } else if (item.extra) {
           sub = document.createElement("span");
@@ -761,16 +766,19 @@
           rm.className = "add-remove";
           rm.setAttribute("aria-label", "Remove " + d.n + " from " + slot);
           rm.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
-          (function (slotKey, pos) {
+          (function (slotKey, logId) {
             rm.addEventListener("click", function () {
-              var list = slotList(idx, slotKey);
-              list.splice(pos, 1);
-              saveIntake();
-              render();
-              var slotAdd = mealSecs.querySelector('button[data-addslot="' + slotKey + '"]');
-              if (slotAdd) slotAdd.focus();
+              api("POST", "/api/intake/" + logId + "/remove").then(function (res) {
+                if (res.ok) applyWeek(res.data);
+                else refresh();
+                render();
+                var slotAdd = mealSecs.querySelector('button[data-addslot="' + slotKey + '"]');
+                if (slotAdd) slotAdd.focus();
+              }).catch(function () {
+                document.getElementById("weekNote").textContent = GENERIC;
+              });
             });
-          })(s, item.key);
+          })(s, item.logId);
           row.appendChild(rm);
         }
         box.appendChild(row);
@@ -782,7 +790,7 @@
     var protein = Math.round(t.kcal * 0.22 / 4);
     var carbs = Math.round(t.kcal * 0.53 / 4);
     var fat = Math.round(t.kcal * 0.25 / 9);
-    var tot = protein + carbs + fat;
+    var tot = protein + carbs + fat || 1;
     document.getElementById("macroP").style.width = (protein / tot * 100) + "%";
     document.getElementById("macroC").style.width = (carbs / tot * 100) + "%";
     document.getElementById("macroF").style.width = (fat / tot * 100) + "%";
@@ -826,12 +834,8 @@
     var weekTabs = document.getElementById("weekTabs");
     var overDays = [];
     weekTabs.innerHTML = "";
-    DAY_MEALS.forEach(function (meals, d) {
-      var spend = 0;
-      meals.forEach(function (e) { spend += dishFor(e).p; });
-      slotRead(d, 0).concat(slotRead(d, 1), slotRead(d, 2), slotRead(d, 3)).forEach(function (ref) {
-        spend += dishFor(ref).p;
-      });
+    DAY_NAMES.forEach(function (_, d) {
+      var spend = dayTotals(dayDishes(d)).price;
       var over = spend > budget;
       if (over) overDays.push(DAY_NAMES[d]);
       var chip = document.createElement("button");
@@ -856,7 +860,18 @@
   document.getElementById("nextDay").addEventListener("click", function () {
     idx = (idx + 1) % 7; render();
   });
+  function refresh() {
+    api("GET", "/api/intake").then(function (data) {
+      applyWeek(data);
+      render();
+      if (addSheet.classList.contains("is-open")) {
+        renderAddList();
+        syncAddNote();
+      }
+    }).catch(function () {});
+  }
   render();
+  refresh();
 })();
 </script>
   @await Html.PartialAsync("_AppTabBar")

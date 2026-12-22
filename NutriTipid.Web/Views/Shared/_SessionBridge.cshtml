@@ -8,6 +8,9 @@
 @inject UserManager<AppUser> Users
 @inject AppDbContext Db
 @inject FoodBoardService Board
+@inject PlannerService Planner
+@inject IntakeService Intake
+@inject WeighInService WeighIns
 @{
     // Bridge for the pages that still run on localStorage (until they move to the database).
     // The server session is the gate. This only mirrors who is signed in into the key the page scripts read.
@@ -15,11 +18,19 @@
     var accountJson = "undefined";
     var profileJson = "undefined";
     var boardJson = "undefined";
+    var weekJson = "undefined";
+    var intakeJson = "undefined";
+    var foodsJson = "undefined";
+    var weightJson = "undefined";
     if (User.Identity?.IsAuthenticated != true)
     {
         accountJson = "null";
         profileJson = "null";
         boardJson = "null";
+        weekJson = "null";
+        intakeJson = "null";
+        foodsJson = "null";
+        weightJson = "null";
     }
     else
     {
@@ -68,6 +79,48 @@
             accountJson = "undefined";
             profileJson = "undefined";
         }
+        // The signed-in student's saved week. "null" for other roles or no plan, so nothing of another user stays.
+        try
+        {
+            var owner = await Users.GetUserAsync(User);
+            var view = owner != null && User.IsInRole(AppRoles.Student) ? await Planner.GetPlanViewAsync(owner.Id) : null;
+            weekJson = view != null ? JsonSerializer.Serialize(view, FoodBoardService.ClientJson) : "null";
+        }
+        catch (Exception)
+        {
+            weekJson = "undefined";
+        }
+        // The signed-in student's food log, own foods and weigh-ins. "null" for other roles, so nothing of another user stays.
+        try
+        {
+            var owner = await Users.GetUserAsync(User);
+            if (owner != null && User.IsInRole(AppRoles.Student))
+            {
+                var log = await Intake.GetWeekAsync(owner.Id);
+                intakeJson = JsonSerializer.Serialize(new
+                {
+                    today = log.Today,
+                    weekStart = log.WeekStart,
+                    picks = log.Picks,
+                    entries = log.Entries
+                }, FoodBoardService.ClientJson);
+                foodsJson = JsonSerializer.Serialize(log.Foods, FoodBoardService.ClientJson);
+                var progress = await WeighIns.GetAsync(owner.Id);
+                weightJson = JsonSerializer.Serialize(new { targetKg = progress.TargetKg, entries = progress.Entries }, FoodBoardService.ClientJson);
+            }
+            else
+            {
+                intakeJson = "null";
+                foodsJson = "null";
+                weightJson = "null";
+            }
+        }
+        catch (Exception)
+        {
+            intakeJson = "undefined";
+            foodsJson = "undefined";
+            weightJson = "undefined";
+        }
     }
 }
 <script>
@@ -77,6 +130,7 @@
   var serverProfile = @Html.Raw(profileJson);
   var KEY = "nutritipid-account";
   var PKEY = "nutritipid-profile";
+  var DATA = ["nutritipid-intake", "nutritipid-foods", "nutritipid-weight", "nutritipid-week"];
   try {
     if (server === undefined) return;
     if (server === null) {
@@ -84,6 +138,7 @@
       localStorage.removeItem(PKEY);
       sessionStorage.removeItem("nutritipid-first-plan");
       sessionStorage.removeItem("nutritipid-onboard-step");
+      DATA.forEach(function (k) { localStorage.removeItem(k); });
       return;
     }
     var old = null;
@@ -92,6 +147,7 @@
     if (!same) {
       sessionStorage.removeItem("nutritipid-first-plan");
       sessionStorage.removeItem("nutritipid-onboard-step");
+      DATA.forEach(function (k) { localStorage.removeItem(k); });
     }
     /* Profile: the database copy wins, so every device sees the same numbers. Another user on this browser loses the old one. */
     if (!same) localStorage.removeItem(PKEY);
@@ -99,13 +155,9 @@
       var local = null;
       try { local = JSON.parse(localStorage.getItem(PKEY) || "null"); } catch (e) {}
       if (same && local && typeof local === "object") {
-        /* keep the unit the form was showing, and a goal switched on the progress page until the next save */
+        /* keep the unit the form was showing */
         if (local.weightUnit === "lb") serverProfile.weightUnit = "lb";
         if (local.heightUnit === "ft") serverProfile.heightUnit = "ft";
-        var sameBody = local.age === serverProfile.age && local.weight === serverProfile.weight &&
-          local.height === serverProfile.height && local.targetKg === serverProfile.targetKg &&
-          local.budget === serverProfile.budget && local.activity === serverProfile.activity;
-        if (sameBody && local.goal === "hold" && serverProfile.goal !== "hold") serverProfile.goal = "hold";
       }
       localStorage.setItem(PKEY, JSON.stringify(serverProfile));
     }
@@ -137,6 +189,38 @@
     Object.keys(KEYS).forEach(function (name) {
       if (board === null || !board[name]) localStorage.removeItem(KEYS[name]);
       else localStorage.setItem(KEYS[name], JSON.stringify(board[name]));
+    });
+  } catch (e) {}
+})();
+</script>
+<script>
+/* Session bridge, saved week: the plan lives in the database. Mirror it into "nutritipid-week" so it follows the
+   student across devices, and drop it when nobody or someone else is signed in. */
+(function () {
+  var week = @Html.Raw(weekJson);
+  try {
+    if (week === undefined) return;
+    if (week === null) localStorage.removeItem("nutritipid-week");
+    else localStorage.setItem("nutritipid-week", JSON.stringify(week));
+  } catch (e) {}
+})();
+</script>
+<script>
+/* Session bridge, food log and weigh-ins: both live in the database. Mirror them into the keys the dashboard, progress
+   page and assistant read, and drop them when nobody or someone else is signed in. */
+(function () {
+  var data = {
+    "nutritipid-intake": @Html.Raw(intakeJson),
+    "nutritipid-foods": @Html.Raw(foodsJson),
+    "nutritipid-weight": @Html.Raw(weightJson)
+  };
+  try {
+    /* the clinic's access log is in the database now */
+    localStorage.removeItem("nutritipid-accesslog");
+    Object.keys(data).forEach(function (k) {
+      if (data[k] === undefined) return;
+      if (data[k] === null) localStorage.removeItem(k);
+      else localStorage.setItem(k, JSON.stringify(data[k]));
     });
   } catch (e) {}
 })();

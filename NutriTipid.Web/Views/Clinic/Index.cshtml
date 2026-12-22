@@ -42,7 +42,7 @@
     </div>
   </div>
 
-  <p class="patient-count" id="patientCount">3 patients opted in to sharing.</p>
+  <p class="patient-count" id="patientCount"></p>
 
   <div class="clinic-cols">
     <div class="clinic-main">
@@ -59,10 +59,9 @@
   <div class="pager" id="pager"></div>
 </main>
 @section Scripts {
-<script src="~/assets/js/profile.js"></script>
 <script src="~/assets/js/clinic.js"></script>
 <script>
-/* Clinic lobby prototype: mock only. Consented patients only. */
+/* Clinic lobby: consented students from /api/clinic/patients. */
 (function () {
   "use strict";
   var listEl = document.getElementById("patientList");
@@ -70,16 +69,17 @@
   var searchEl = document.getElementById("patientSearch");
   var logEl = document.getElementById("logList");
   var pagerEl = document.getElementById("pager");
-  var patients = NutriTipidClinic.patients();
+  var patients = [];
+  var totalStudents = 0;
   var page = 0;
 
   /* the four cards above the roster count themselves from the same
-     patient mock, nothing extra to keep in step */
+     list, nothing extra to keep in step */
   function renderStats() {
     var grid = document.getElementById("clinicStats");
     if (!grid) return;
-    var consented = patients.filter(function (p) { return p.consented; });
-    document.getElementById("statSharing").textContent = consented.length + " of " + patients.length;
+    var consented = patients;
+    document.getElementById("statSharing").textContent = consented.length + " of " + totalStudents;
     document.getElementById("statSharingCap").textContent = "students consented to read-only sharing";
     var within = consented.filter(function (p) { return p.summary && p.summary.budgetPct === 100; }).length;
     document.getElementById("statWithin").textContent = within + " of " + consented.length;
@@ -92,39 +92,11 @@
     document.getElementById("statAvgCap").textContent = "average pesos per day across consented";
     grid.removeAttribute("hidden");
   }
-  renderStats();
-
   function row(p) {
-    if (!p.consented) {
-      var div = document.createElement("div");
-      div.className = "meal patient-row is-denied";
-      var av = document.createElement("span");
-      av.className = "clinic-avatar";
-      av.style.background = p.color;
-      av.textContent = p.initials;
-      av.setAttribute("aria-hidden", "true");
-      var who = document.createElement("div");
-      who.className = "who";
-      var strong = document.createElement("strong");
-      strong.textContent = p.name;
-      var note = document.createElement("span");
-      note.className = "denied-note";
-      note.textContent = "Consent to sharing not on record.";
-      who.appendChild(strong); who.appendChild(note);
-      var nums = document.createElement("div");
-      nums.className = "nums";
-      var pill = document.createElement("span");
-      pill.className = "share-pill is-denied";
-      pill.textContent = "Not sharing";
-      nums.appendChild(pill);
-      div.appendChild(av); div.appendChild(who); div.appendChild(nums);
-      return div;
-    }
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "meal patient-row";
     btn.setAttribute("aria-label", "Open read-only report for " + p.name);
-    var s = p.summary || {};
     var av2 = document.createElement("span");
     av2.className = "clinic-avatar";
     av2.style.background = p.color;
@@ -137,7 +109,7 @@
     var meta = document.createElement("span");
     meta.textContent = p.email + " \u00B7 P" + p.budget + " a day";
     who2.appendChild(strong2); who2.appendChild(meta);
-    if (p.bmi) {
+    if (p.bmi && p.bmiCat) {
       var bmiChip = document.createElement("span");
       bmiChip.className = "share-pill " + (p.bmiCat[1] || "");
       bmiChip.textContent = p.bmi + " \u00B7 " + p.bmiCat[0];
@@ -146,7 +118,7 @@
     var nums2 = document.createElement("div");
     nums2.className = "nums";
     var kg = document.createElement("b");
-    kg.textContent = p.weight.length ? p.weight[p.weight.length - 1].kg.toFixed(1) + " kg" : "\u2014";
+    kg.textContent = p.latestKg ? p.latestKg.toFixed(1) + " kg" : "\u2014";
     var cap = document.createElement("span");
     cap.textContent = "Latest weight";
     nums2.appendChild(kg); nums2.appendChild(cap);
@@ -184,13 +156,12 @@
       var empty = document.createElement("p");
       empty.className = "denied-note";
       empty.style.padding = "16px 20px";
-      empty.textContent = "No students match that search.";
+      empty.textContent = q ? "No students match that search." : "No students are sharing yet.";
       listEl.appendChild(empty);
     }
-    var consentedCount = patients.filter(function (p) { return p.consented; }).length;
     countEl.textContent = q
       ? list.length + " match" + (list.length === 1 ? "" : "es") + " \u00B7 page " + (page + 1) + " of " + pages
-      : consentedCount + " patients opted in to sharing \u00B7 " + (patients.length - consentedCount) + " not sharing.";
+      : patients.length + " patients opted in to sharing \u00B7 " + (totalStudents - patients.length) + " not sharing.";
     pagerEl.innerHTML = "";
     if (pages > 1) {
       var prev = document.createElement("button");
@@ -214,11 +185,18 @@
     }
   }
   searchEl.addEventListener("input", function () { page = 0; render(); });
-  render("");
 
-  function renderLog() {
+  NutriTipidClinic.patients().then(function (data) {
+    patients = data.patients;
+    totalStudents = data.totalStudents;
+    renderStats();
+    render();
+  }).catch(function (err) {
+    countEl.textContent = err.message;
+  });
+
+  function renderLog(recent) {
     logEl.innerHTML = "";
-    var recent = NutriTipidClinic.recentLog().slice(0, 30);
     if (!recent.length) {
       var none = document.createElement("p");
       none.className = "denied-note";
@@ -233,12 +211,19 @@
       left.textContent = en.patient + " \u00B7 " + en.action;
       var right = document.createElement("span");
       right.className = "tabular";
-      right.textContent = en.at;
+      right.textContent = NutriTipidClinic.stamp(en.at);
       r.appendChild(left); r.appendChild(right);
       logEl.appendChild(r);
     });
   }
-  renderLog();
+  function loadLog() {
+    NutriTipidClinic.recentLog().then(renderLog).catch(function (err) {
+      logEl.textContent = err.message;
+    });
+  }
+  loadLog();
+  /* coming back from a report: show the visit just logged */
+  window.addEventListener("pageshow", function (e) { if (e.persisted) loadLog(); });
 })();
 </script>
 <script src="~/assets/js/theme.js"></script>

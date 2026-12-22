@@ -162,6 +162,37 @@ against the original page after whitespace normalisation and the link rewrites.
 - Known limits: a deleted account keeps its email, so that email cannot sign up again; custom student foods
   (`nutritipid-foods`), the clinic access log writes and the clinic patient list are still client-side (step 6 and later).
 
+## Meal planner (step 5: moved to the server)
+
+- `Services/PlannerEngine.cs` is a pure C# port of the planner script (static original: `pages/planner.html`): pools,
+  variety caps, energy-first scoring, day builder, swap ranking, budget probe, boost card and messages. No randomness:
+  the same board, profile and extra rice choice always give the same week.
+- `Services/PlannerService.cs` (scoped) loads the profile, the board (`FoodBoardService.GetFoodsAsync`) and the allergy
+  names, and stores the week in `MealPlan`, `MealPlanDetail` and `SwapHistory`. No schema change, no migration.
+- `Controllers/PlannerController.cs` (Student only, POSTs need the antiforgery header):
+
+  | Method and URL | What it does |
+  | --- | --- |
+  | GET `/api/planner/current?extraRice=&hold=` | the active week, 404 when there is none or it no longer fits |
+  | POST `/api/planner/generate` | `{ extraRice, hold, fromHome? }` build and save a new week, archive the old one |
+  | GET `/api/planner/swap?day=&slot=&extraRice=&hold=` | swap list: 3 safe and 3 blocked meals with reasons (day 0-6, slot 1-4) |
+  | POST `/api/planner/swap` | `{ day, slot, foodId, cups }` replace a meal and write `SwapHistory` |
+  | POST `/api/planner/breakfast` | `{ day, fromHome }` rebuild one day with breakfast from home or bought |
+
+- How a week is stored: a rice meal is two detail rows (Plain rice with `Servings` = cups, and the dish). Packed-from-home
+  slots have no row, because `FoodId` is required. Status is `Active` or `Archived`.
+- A new week is built when: none is stored, the profile was saved (old plans are archived), a dish in the plan was switched
+  off, repriced or now carries one of the student's allergens, or the plan's Monday to Sunday week (Philippine time) has
+  ended. Swaps belong to the old plan. Dishes added to the board later only show up in the next week built, and in swap lists.
+- `_SessionBridge` mirrors the student's stored week into `nutritipid-week` (same rows as `window.NutriTipidPlan()`). Nothing
+  reads that key yet: the dashboard still shows its sample week and the assistant reads the plan only on the planner page.
+- Still in the browser: the extra rice tick (`nutritipid-planner-prefs`) and a goal switched to hold on the progress page.
+- Known limit: if a day is set to "bought" breakfast but the planner still picks breakfast from home, nothing is stored for
+  that slot, so after a reload the day reads as "from home" and the "packed from home" note for it is gone.
+- Tests: `tests/NutriTipid.Tests/PlannerParityTests.Generated.cs` compares the engine with the original script. Regenerate with
+  `node tests/NutriTipid.Tests/gen/gen_planner.js`. Database reads and writes have no tests in the repo.
+  Static check: `python3 NutriTipid.Web/tools/verify_step5.py`.
+
 ## Still client-side (localStorage) - Phase 2 work
 
 localStorage keys in use: `nutritipid-theme`, `-profile`, `-account`, `-first`, `-onboard`, `-planner`, `-intake`, `-weight`,
@@ -174,7 +205,7 @@ Everything below lives in the browser only and needs a real backend, database an
 - `nutritipid-profile` - now saved in the database and mirrored into localStorage (see step 3 above); the pages still read the local copy.
 - `nutritipid-account` - name, email, member-since.
 - The mock session / role (student, clinic, admin) used by login, signup and `theme.js` to route the logo and guard pages.
-- Meal plan, diary / meal log, weight entries and targets (planner, dashboard, progress).
+- Diary / meal log, weight entries and targets (dashboard, progress). The meal plan is in the database since step 5.
 - (Done in step 4) Food and price board edits and the admin console's account and audit lists are in the database; `foods.js` stays as the static catalogue the pages start from.
 - Clinic patient list and reports (`clinic.js`), consent flags.
 - Sign-up, login and forgot-password are real now (Identity). There is still no email service: the reset key shows on the page.

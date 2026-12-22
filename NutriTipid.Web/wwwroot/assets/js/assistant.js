@@ -110,11 +110,6 @@
     wheat: ["wheat", "bread", "tinapay", "flour", "harina", "toyo"],
     soy: ["soy", "toyo", "tokwa", "taho", "tausi"]
   };
-  /* mirrors the dashboard: EAT as [pesos, kcal] and Thursday's planned meals */
-  var EAT = [[15, 280], [35, 520], [40, 520], [45, 460], [25, 320], [30, 420], [0, 240]];
-  var TODAY_PLAN = [6, 3, 4, 0];
-  var TODAY_KEY = "3";
-
   function readJson(key) {
     try {
       var v = JSON.parse(W.localStorage.getItem(key) || "null");
@@ -299,26 +294,33 @@
     return found;
   }
 
-  /* today's log, the way the dashboard builds Thursday */
+  function todayIso() {
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  /* the saved week, mirrored from the database on every page load */
+  function savedWeek() {
+    var w = readJson("nutritipid-week");
+    return w && Array.isArray(w.rows) && w.startDate ? w : null;
+  }
+  /* today's log, the way the dashboard builds it: today's planned meals plus
+     the servings logged today */
   function todayLog() {
-    var refs = TODAY_PLAN.slice();
     var intake = readJson("nutritipid-intake");
-    var day = intake && intake[TODAY_KEY];
-    if (day && typeof day === "object") {
-      ["0", "1", "2", "3"].forEach(function (s) {
-        if (Array.isArray(day[s])) refs = refs.concat(day[s]);
+    var today = intake && intake.today ? intake.today : todayIso();
+    var spent = 0, kcal = 0;
+    var week = savedWeek();
+    if (week) {
+      var i = dayNumber(today) - dayNumber(week.startDate);
+      (week.rows[i] || []).forEach(function (r) {
+        if (isFinite(r.price) && isFinite(r.kcal)) { spent += Number(r.price); kcal += Math.round(r.kcal); }
       });
     }
-    var foods = readJson("nutritipid-foods");
-    var spent = 0, kcal = 0;
-    refs.forEach(function (r) {
-      if (typeof r === "number" && EAT[r]) { spent += EAT[r][0]; kcal += EAT[r][1]; return; }
-      if (Array.isArray(foods)) {
-        foods.forEach(function (f) {
-          if (f && f.id === r && isFinite(f.p) && isFinite(f.k)) { spent += Number(f.p); kcal += Number(f.k); }
-        });
-      }
-    });
+    if (intake && Array.isArray(intake.entries)) {
+      intake.entries.forEach(function (e) {
+        if (e && e.date === today && isFinite(e.p) && isFinite(e.k)) { spent += Number(e.p); kcal += Math.round(e.k); }
+      });
+    }
     return { spent: spent, kcal: kcal };
   }
   function dayState(prof) {
@@ -483,10 +485,13 @@
   }
 
   function slotsOf(name) {
-    if (typeof W.NutriTipidPlan !== "function") return null;
+    /* the planner page has the week on screen, other pages use the saved copy */
+    var saved = savedWeek();
+    var plan = typeof W.NutriTipidPlan === "function" ? W.NutriTipidPlan : saved ? function () { return saved.rows; } : null;
+    if (!plan) return null;
     var res = [];
     try {
-      W.NutriTipidPlan().forEach(function (rows, i) {
+      plan().forEach(function (rows, i) {
         rows.forEach(function (r) {
           if (r.dish === name) res.push(r.day + " " + r.slot.toLowerCase());
         });

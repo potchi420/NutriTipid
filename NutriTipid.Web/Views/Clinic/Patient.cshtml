@@ -14,17 +14,17 @@
 <main class="clinic-wrap clinic-wide">
   <a class="back-link" href="/clinic">&larr; Back to patients</a>
 
-  <div class="profile-head" id="patHead">
-    <span class="profile-avatar" id="patAvatar" aria-hidden="true">MS</span>
+  <div class="profile-head is-hidden" id="patHead">
+    <span class="profile-avatar" id="patAvatar" aria-hidden="true"></span>
     <div class="profile-id">
-      <strong id="patName">Maria Santos</strong>
-      <span id="patMeta">maria@@example.com &middot; Student &middot; Sharing consented</span>
+      <strong id="patName"></strong>
+      <span id="patMeta"></span>
       <span class="share-pill is-hidden" id="patBmi"></span>
     </div>
     <span class="ro-text" style="margin-left:auto; align-self:center">Read-only access</span>
   </div>
 
-  <div class="stat-grid" id="patStats">
+  <div class="stat-grid is-hidden" id="patStats">
     <div class="panel stat">
       <h2>Budget</h2>
       <div class="stat-num tabular" id="stBudget">&mdash;</div>
@@ -51,7 +51,7 @@
     <div class="diary-tabs" role="tablist" aria-label="Week to review" id="weekTabs"></div>
   </div>
 
-  <div class="report-grid" id="reportBody">
+  <div class="report-grid is-hidden" id="reportBody">
     <div class="panel">
       <h2>Weight trend</h2>
       <svg id="trendChart" class="clinic-chart" viewBox="0 0 560 260" role="img" aria-label="Weight trend from logged weigh-ins"></svg>
@@ -88,31 +88,33 @@
   <p class="form-note" id="viewNote" style="margin-top:14px">Read-only view. This visit is written to the access log.</p>
 </main>
 @section Scripts {
-<script src="~/assets/js/profile.js"></script>
 <script src="~/assets/js/clinic.js"></script>
 <script>
-/* Patient report prototype: read-only Module 6 view for the clinic. */
+/* Patient report: read-only Module 6 view for the clinic. The data comes from
+   /api/clinic/patients/{id}, which checks consent and writes the access log. */
 (function () {
   "use strict";
-  var id = new URLSearchParams(window.location.search).get("p") || "maria";
-  var p = NutriTipidClinic.find(id);
+  var id = new URLSearchParams(window.location.search).get("p") || "";
   var head = document.getElementById("patHead");
   var stats = document.getElementById("patStats");
   var body = document.getElementById("reportBody");
-  var planPanel = document.getElementById("planPanel");
   var viewNote = document.getElementById("viewNote");
 
-  if (!p || !p.consented) {
-    head.classList.add("is-hidden");
-    stats.classList.add("is-hidden");
-    body.classList.add("is-hidden");
-    planPanel.classList.add("is-hidden");
-    viewNote.textContent = p && !p.consented
-      ? p.name + " has not consented to clinic sharing. Ask them to switch sharing on in their profile."
-      : "No student record matches that link.";
+  function refuse(message) {
+    viewNote.textContent = message;
     viewNote.classList.add("is-error");
+  }
+  if (!/^\d+$/.test(id)) {
+    refuse("No student record matches that link.");
     return;
   }
+  viewNote.textContent = "Loading report...";
+  NutriTipidClinic.report(id).then(show).catch(function (err) { refuse(err.message); });
+
+  function show(p) {
+  head.classList.remove("is-hidden");
+  stats.classList.remove("is-hidden");
+  body.classList.remove("is-hidden");
 
   /* Identity + the four number cards, all read from the one patient
      record the lobby rows already use. */
@@ -125,7 +127,7 @@
   document.getElementById("stWeight").textContent = p.weight.length ? p.weight[p.weight.length - 1].kg.toFixed(1) + " kg" : "\u2014";
   document.getElementById("stWeightCap").textContent = "logged across " + p.weight.length + " weigh-ins";
   var pill = document.getElementById("patBmi");
-  if (p.bmi) {
+  if (p.bmi && p.bmiCat) {
     pill.textContent = p.bmi.toFixed(1) + " \u00B7 " + p.bmiCat[0];
     pill.classList.add(p.bmiCat[1]);
     pill.classList.remove("is-hidden");
@@ -158,7 +160,7 @@
      green. built once since the four weeks never change */
   var fwList = document.getElementById("fwList");
   p.weeks.forEach(function (w) {
-    var s = w.summary;
+    var s = w.summary || { budgetPct: 0 };
     var row = document.createElement("div");
     row.className = "fw-row";
     var lab = document.createElement("span");
@@ -181,9 +183,11 @@
       r.classList.toggle("is-cur", j === cur);
     });
   }
+  /* a week with a plan but no day reached yet has no summary */
+  var EMPTY = { n: 0, withinBudget: 0, avgSpend: 0, avgKcal: 0, kcalPct: 0, proteinHits: 0, avgProtein: 0, budgetPct: 0, proteinPct: 0 };
   function renderWeek(i) {
-    var w = p.weeks[i];
-    var s = w.summary;
+    var w = p.weeks[i] || { plan: [], summary: null };
+    var s = w.summary || EMPTY;
     document.getElementById("stCal").textContent = s.avgKcal.toLocaleString();
     document.getElementById("stCalCap").textContent = "avg. kcal vs " + p.kcalTarget.toLocaleString() + " target";
     document.getElementById("stPlan").textContent = s.withinBudget + " of " + s.n;
@@ -195,7 +199,9 @@
     proCap.textContent = s.proteinHits + " of " + s.n + " days hit " + p.proteinGoal + "g \u00B7 avg " + s.avgProtein + "g";
     proBar.style.width = s.proteinPct + "%";
     sumNote.textContent = "P" + s.avgSpend + " per day avg. spend.";
-    weightDelta.textContent = (p.weightDelta < 0 ? "Down " + Math.abs(p.weightDelta) : p.weightDelta > 0 ? "Up " + p.weightDelta : "Level") + " kg across " + p.weight.length + " weigh-ins.";
+    if (!w.summary) sumNote.textContent = "No meals logged or planned yet.";
+    weightDelta.textContent = !p.weight.length ? "No weigh-ins logged yet."
+      : (p.weightDelta < 0 ? "Down " + Math.abs(p.weightDelta) : p.weightDelta > 0 ? "Up " + p.weightDelta : "Level") + " kg across " + p.weight.length + " weigh-ins.";
     planLines.innerHTML = "";
     w.plan.forEach(function (day) {
       var row = document.createElement("div");
@@ -225,7 +231,7 @@
     });
     paintFw(i);
   }
-  renderWeek(p.weeks.length - 1);
+  renderWeek(Math.max(0, p.weeks.length - 1));
 
   /* Weight chart: same density rules as the tracker view. */
   var svg = document.getElementById("trendChart");
@@ -280,12 +286,9 @@
   });
   renderTrend();
 
-  /* Audit: every view writes AccessLog. */
-  NutriTipidClinic.logView(p);
-  var stamp = NutriTipidClinic.recentLog()[0];
-  if (stamp) {
-    viewNote.textContent = "Read-only view. This visit was logged " + stamp.at +
-      " \u00B7 " + NutriTipidClinic.viewerName();
+  /* Audit: the server wrote AccessLog when it sent the report. */
+  viewNote.textContent = "Read-only view. This visit was logged " + NutriTipidClinic.stamp(p.loggedAt) +
+    " \u00B7 " + p.viewer;
   }
 })();
 </script>

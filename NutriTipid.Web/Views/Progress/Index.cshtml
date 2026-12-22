@@ -11,6 +11,7 @@
 @await Html.PartialAsync("_AppHeader")
 
 <main class="progress-wrap">
+  @Html.AntiForgeryToken()
   <a class="back-link" href="/dashboard">← Back to dashboard</a>
   <h1>Progress.</h1>
   <p class="auth-sub">Weight, adherence, and cost in one place.</p>
@@ -176,8 +177,9 @@
 })();
 </script>
 <script>
-/* Progress page: weight and adherence together. Mock data only, one
-   deterministic pool. Every number on the page derives from it. */
+/* Progress page: weight and adherence together. Weigh-ins live in the
+   database (/api/progress). The adherence, calorie and micro figures are
+   still the fixed sample pool below. */
 (function () {
   "use strict";
 
@@ -202,23 +204,9 @@
     mealsPlanned: 21,
     mealsAsPlanned: 19,
     swaps: { used: 4, saved: 28 },
-    targetKg: 57,
-    weight: sampleWeight()
+    targetKg: 57
   };
   var STORE_KEY = "nutritipid-weight";
-
-  /* Sample history, relative to today: a start entry 8 weeks back, then
-     weekly entries with the last one 3 days ago. Fixed wobble, no random. */
-  function sampleWeight() {
-    var offs = [-56, -38, -31, -24, -17, -10, -3];
-    var wob = [0, 0.15, -0.2, 0.1, -0.15, 0.2, 0];
-    var t0 = dayNumber(todayIso());
-    return offs.map(function (o, i) {
-      var iso = isoFromDay(t0 + o);
-      var kg = 72.5 - 0.05 * (o + 56) + wob[i];
-      return { date: iso, label: fmtDate(iso), kg: Math.round(kg * 10) / 10 };
-    });
-  }
 
   var budget = 100;
   try {
@@ -226,7 +214,7 @@
     if (savedP && savedP.budget >= 50) budget = Math.round(savedP.budget);
   } catch (e) {}
 
-  /* Weight entries: saved log first, sample history as fallback. */
+  /* Weigh-ins: the server's log, mirrored into localStorage on every page load. */
   function loadWeight() {
     try {
       var saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
@@ -234,7 +222,7 @@
         return { targetKg: saved.targetKg || POOL.targetKg, entries: saved.entries };
       }
     } catch (e) {}
-    return { targetKg: POOL.targetKg, entries: POOL.weight.slice() };
+    return { targetKg: POOL.targetKg, entries: [] };
   }
   function saveWeight(data) {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) {}
@@ -535,19 +523,13 @@
       String(now.getDate()).padStart(2, "0");
   }
 
-  function renderWeight() {
-    var svg = document.getElementById("weightMini");
-    var rows = sortedWeight();
-    var goal = currentGoal();
-    var target = currentTarget();
-    var fc = weightForecast(rows, goal, target);
-    var plan = planInfo(rows, goal, target);
+  /* The forecast path (solid) and the plan path beside it (ghost). */
+  function projectPaths(rows, fc, goal, target, plan) {
     var lastRow = rows[rows.length - 1];
     var lastDay = dayNumber(lastRow.date);
     var reached = goalReached(lastRow.kg, goal, target);
     var eta = chartEta(fc, plan);
     var span = eta ? Math.min(eta.days, WEEK_CAP) : WEEK_DEFAULT;
-    var t = String(Math.round(target * 10) / 10);
     var path = null, ghost = null;
     if (fc.ok) {
       path = buildPath(lastDay, lastRow.kg, fc.slope, span, eta && eta.src === "trend" && eta.days <= WEEK_CAP ? target : null);
@@ -558,6 +540,23 @@
     } else if (plan && !reached) {
       path = buildPath(lastDay, lastRow.kg, plan.rate / 7, span, eta && eta.days <= WEEK_CAP ? target : null);
     }
+    return { eta: eta, path: path, ghost: ghost };
+  }
+
+  function renderWeight() {
+    var svg = document.getElementById("weightMini");
+    var rows = sortedWeight();
+    if (!rows.length) { renderNoWeight(svg); return; }
+    var goal = currentGoal();
+    var target = currentTarget();
+    var fc = weightForecast(rows, goal, target);
+    var plan = planInfo(rows, goal, target);
+    var lastRow = rows[rows.length - 1];
+    var lastDay = dayNumber(lastRow.date);
+    var reached = goalReached(lastRow.kg, goal, target);
+    var proj = projectPaths(rows, fc, goal, target, plan);
+    var eta = proj.eta, path = proj.path, ghost = proj.ghost;
+    var t = String(Math.round(target * 10) / 10);
     function endOf(p) { return p.pts[p.pts.length - 1]; }
     var W = 560, H = 200, padL = 44, padR = 34, padT = 14, padB = 32;
     var kgs = rows.map(function (r) { return r.kg; });
@@ -736,19 +735,85 @@
   }
   document.getElementById("weightAction").addEventListener("click", switchToHold);
 
+  /* Nothing logged yet: empty card and chart instead of numbers. */
+  function renderNoWeight(svg) {
+    svg.innerHTML = "";
+    svg.setAttribute("aria-label", "No weigh-ins yet");
+    document.getElementById("weightLegend").hidden = true;
+    document.getElementById("weightCall").textContent = "";
+    document.getElementById("weightNote").textContent = "";
+    document.getElementById("weightAction").classList.add("is-hidden");
+    document.getElementById("weightVerdict").textContent = "No weigh-ins yet. Log one to start your trend.";
+  }
+  function renderNoSummary() {
+    var set = function (id, text) { document.getElementById(id).textContent = text; };
+    set("statCurrent", "\u2014");
+    set("statCurrentCap", "No weigh-ins yet");
+    set("statChange", "\u2014");
+    set("statChangeCap", "");
+    set("goalPct", "0%");
+    set("goalLabel", "log a weigh-in to start");
+    set("paceVal", "0.0kg");
+    set("paceNote", "");
+    set("weighCount", "0");
+    set("weighRange", "");
+    document.getElementById("goalBar").style.width = "0%";
+    document.getElementById("paceBar").style.width = "0%";
+    document.getElementById("weighRows").innerHTML = "";
+  }
+
+  /* The server. Every POST carries the antiforgery token; answers are {ok, message, field, data}. */
+  function api(method, url, body) {
+    var opts = { method: method, credentials: "same-origin", headers: { "Accept": "application/json" } };
+    if (method === "POST") {
+      var tokenEl = document.querySelector('input[name="__RequestVerificationToken"]');
+      opts.headers["Content-Type"] = "application/json";
+      opts.headers["RequestVerificationToken"] = tokenEl ? tokenEl.value : "";
+      opts.body = JSON.stringify(body || {});
+    }
+    return fetch(url, opts).then(function (res) {
+      if (!res.ok) throw new Error("request failed");
+      return res.json();
+    });
+  }
+  var GENERIC = "Something went wrong. Try again.";
+
+  /* Take the server's log and keep the local copy the assistant reads. */
+  function applyLog(data) {
+    if (!data || !Array.isArray(data.entries)) return;
+    weightData = { targetKg: data.targetKg || POOL.targetKg, entries: data.entries };
+    saveWeight(weightData);
+  }
+
+  var holdPending = false;
   function switchToHold() {
-    var p = null;
-    try { p = JSON.parse(localStorage.getItem("nutritipid-profile") || "null"); } catch (e) {}
-    if (!p || typeof p !== "object") p = {};
-    p.goal = "hold";
-    try { localStorage.setItem("nutritipid-profile", JSON.stringify(p)); } catch (e) {}
-    renderWeight();
-    renderWeightSummary();
+    if (holdPending) return;
+    holdPending = true;
+    api("POST", "/api/progress/hold").then(function (res) {
+      holdPending = false;
+      if (!res.ok) { showFormError(res.message); return; }
+      var p = null;
+      try { p = JSON.parse(localStorage.getItem("nutritipid-profile") || "null"); } catch (e) {}
+      if (!p || typeof p !== "object") p = {};
+      p.goal = "hold";
+      try {
+        localStorage.setItem("nutritipid-profile", JSON.stringify(p));
+        /* the server archived the plan, the planner builds a new one */
+        localStorage.removeItem("nutritipid-week");
+      } catch (e) {}
+      applyLog(res.data);
+      renderWeight();
+      renderWeightSummary();
+    }).catch(function () {
+      holdPending = false;
+      showFormError(GENERIC);
+    });
   }
 
   /* Weight stats, history rows, and the target meter. */
   function renderWeightSummary() {
     var rows = sortedWeight();
+    if (!rows.length) { renderNoSummary(); return; }
     var first = rows[0];
     var last = rows[rows.length - 1];
     var change = Math.round((last.kg - first.kg) * 10) / 10;
@@ -960,8 +1025,8 @@
     var rows = sortedWeight();
     var last = rows[rows.length - 1];
     var today = todayIso();
-    var age = dayNumber(today) - dayNumber(last.date);
-    return { rows: rows, last: last, today: today, updating: age <= 6 };
+    var updating = !!last && dayNumber(today) - dayNumber(last.date) <= 6;
+    return { rows: rows, last: last, today: today, updating: updating };
   }
 
   function refreshForm() {
@@ -972,6 +1037,31 @@
       ? "This updates your " + st.last.label + " weigh-in. Next new entry opens " +
         fmtDate(isoFromDay(dayNumber(st.last.date) + 7)) + "."
       : "";
+  }
+
+  /* How far a new weight is from the one before it (0 with no history). */
+  function jumpFrom(st, kg) {
+    var ref = st.updating ? st.rows[st.rows.length - 2] : st.last;
+    return ref ? Math.round(Math.abs(kg - ref.kg) * 10) / 10 : 0;
+  }
+  /* The number to start from: last weigh-in, else the profile weight. */
+  function baseKg() {
+    var rows = sortedWeight();
+    if (rows.length) return rows[rows.length - 1].kg;
+    var p = readProfile();
+    return p && Number(p.weight) > 0 ? Number(p.weight) : null;
+  }
+
+  function showFormError(text) {
+    msg.classList.remove("is-ok");
+    msg.classList.add("is-error");
+    msg.textContent = text || GENERIC;
+  }
+  function askConfirm(kg, text) {
+    document.getElementById("weighConfirmText").textContent = text;
+    document.getElementById("weighConfirmYes").textContent = "Save " + kg.toFixed(1) + "kg anyway";
+    confirmBox.classList.remove("is-hidden");
+    submitBtn.disabled = true;
   }
 
   function hideConfirm() {
@@ -987,32 +1077,40 @@
   }
   function step(delta) {
     var v = Number(kgInput.value);
-    if (!(v > 0)) v = sortedWeight().slice(-1)[0].kg;
+    if (!(v > 0)) v = baseKg() || 60;
     setKg(v + delta);
   }
   document.getElementById("weighMinus").addEventListener("click", function () { step(-0.1); });
   document.getElementById("weighPlus").addEventListener("click", function () { step(0.1); });
   kgInput.addEventListener("input", hideConfirm);
 
-  function commitWeight(kg) {
-    var st = weekState();
-    var date = st.updating ? st.last.date : st.today;
-    var label = fmtDate(date);
-    var found = false;
-    weightData.entries = weightData.entries.map(function (r) {
-      if (r.date === date) { found = true; return { date: date, label: label, kg: kg }; }
-      return r;
+  var saving = false;
+  function commitWeight(kg, confirmed) {
+    if (saving) return;
+    saving = true;
+    submitBtn.disabled = true;
+    api("POST", "/api/progress/weighins", { kg: kg, confirmed: !!confirmed }).then(function (res) {
+      saving = false;
+      hideConfirm();
+      if (!res.ok) {
+        applyLog(res.data);
+        if (res.field === "confirm") { askConfirm(kg, res.message); return; }
+        showFormError(res.message);
+        return;
+      }
+      applyLog(res.data);
+      renderWeight();
+      renderWeightSummary();
+      refreshForm();
+      msg.classList.remove("is-error");
+      msg.classList.add("is-ok");
+      msg.textContent = res.message;
+      kgInput.value = kg.toFixed(1);
+    }).catch(function () {
+      saving = false;
+      hideConfirm();
+      showFormError(GENERIC);
     });
-    if (!found) weightData.entries.push({ date: date, label: label, kg: kg });
-    saveWeight(weightData);
-    hideConfirm();
-    renderWeight();
-    renderWeightSummary();
-    refreshForm();
-    msg.classList.remove("is-error");
-    msg.classList.add("is-ok");
-    msg.textContent = (st.updating ? "Entry updated for " : "Entry saved for ") + label + ".";
-    kgInput.value = kg.toFixed(1);
   }
 
   form.addEventListener("submit", function (e) {
@@ -1027,29 +1125,27 @@
       return;
     }
     var kg = Math.round(kv * 10) / 10;
-    var st = weekState();
-    var ref = st.updating ? st.rows[st.rows.length - 2] : st.last;
-    var jump = ref ? Math.round(Math.abs(kg - ref.kg) * 10) / 10 : 0;
+    var jump = jumpFrom(weekState(), kg);
     if (jump > 2) {
-      document.getElementById("weighConfirmText").textContent =
-        "That is " + jump.toFixed(1) + "kg from your last weigh-in.";
-      document.getElementById("weighConfirmYes").textContent = "Save " + kg.toFixed(1) + "kg anyway";
-      confirmBox.classList.remove("is-hidden");
-      submitBtn.disabled = true;
+      askConfirm(kg, "That is " + jump.toFixed(1) + "kg from your last weigh-in.");
       return;
     }
-    commitWeight(kg);
+    commitWeight(kg, false);
   });
   document.getElementById("weighConfirmYes").addEventListener("click", function () {
     var kv = Number(kgInput.value);
-    if (kv >= 30 && kv <= 200) commitWeight(Math.round(kv * 10) / 10);
+    if (kv >= 30 && kv <= 200) commitWeight(Math.round(kv * 10) / 10, true);
   });
   document.getElementById("weighConfirmEdit").addEventListener("click", function () {
     hideConfirm();
     kgInput.focus();
   });
 
-  kgInput.value = sortedWeight().slice(-1)[0].kg.toFixed(1);
+  function fillKg() {
+    var v = baseKg();
+    kgInput.value = v ? v.toFixed(1) : "";
+  }
+  fillKg();
   refreshForm();
 
   renderTrend();
@@ -1059,6 +1155,17 @@
   renderBalance();
   renderMicros();
   renderRows();
+
+  /* Ask the server once more (a page restored from history may be old). */
+  api("GET", "/api/progress").then(function (data) {
+    var typed = kgInput.value;
+    var before = baseKg();
+    applyLog(data);
+    renderWeight();
+    renderWeightSummary();
+    refreshForm();
+    if (!typed || (before && typed === before.toFixed(1))) fillKg();
+  }).catch(function () {});
 
   /* Crossing the 640 line re-picks chart density. */
   var resizeTick = false;

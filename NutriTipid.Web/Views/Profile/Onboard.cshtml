@@ -423,6 +423,21 @@
       return { ok: false, message: "Could not reach the server. Check your connection and try again." };
     });
   }
+  /* The first week, built and saved on the server. A failure here is not fatal: the planner builds it on first open. */
+  function buildFirstWeek() {
+    var tokenEl = form.querySelector('input[name="__RequestVerificationToken"]');
+    var prefs = readJson("nutritipid-planner-prefs", null);
+    return fetch("/api/planner/generate", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "RequestVerificationToken": tokenEl ? tokenEl.value : ""
+      },
+      body: JSON.stringify({ extraRice: !!(prefs && prefs.extraRice === true) })
+    }).catch(function () {});
+  }
   function fieldFor(name) {
     var map = { age: age, sex: sex, weight: weight, height: height, target: tgt, budget: budget, activity: activity };
     return map[name] || null;
@@ -484,8 +499,8 @@
     var submitBtn = form.querySelector('button[type="submit"]');
     if (submitBtn) submitBtn.disabled = true;
     saveToServer(rec).then(function (res) {
-      if (submitBtn) submitBtn.disabled = false;
       if (!res || !res.ok) {
+        if (submitBtn) submitBtn.disabled = false;
         fail((res && res.message) || "Something went wrong. Try again.", fieldFor(res && res.field));
         return;
       }
@@ -494,10 +509,13 @@
         var accStore = JSON.parse(localStorage.getItem("nutritipid-account") || "null");
         if (accStore) { accStore.onboarded = true; localStorage.setItem("nutritipid-account", JSON.stringify(accStore)); }
       } catch (err) {}
-      show(3);
-      var t = window.NutriTipid ? NutriTipid.kcalTarget() : 1500;
-      document.getElementById("gateLine").textContent = "About " + t.toLocaleString() + " kcal a day target \u00B7 P" + budget.value + " daily budget \u00B7 7 days planned.";
-      window.scrollTo(0, 0);
+      buildFirstWeek().then(function () {
+        if (submitBtn) submitBtn.disabled = false;
+        show(3);
+        var t = window.NutriTipid ? NutriTipid.kcalTarget() : 1500;
+        document.getElementById("gateLine").textContent = "About " + t.toLocaleString() + " kcal a day target \u00B7 P" + budget.value + " daily budget \u00B7 7 days planned.";
+        window.scrollTo(0, 0);
+      });
     });
   });
 

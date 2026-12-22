@@ -163,17 +163,15 @@ def slice_after(text, marker, n):
         return ""
     return text[i:i + n]
 
-planner = read("Views/Planner/Index.cshtml", False)
+# since step 5 the planner page reads the board through the server (PlannerService), only the assistant reads these here
 assistant = read("wwwroot/assets/js/assistant.js", False)
 OPTIONAL = {"serving", "grams", "method", "source"}
-meta_reads = set(re.findall(r"\bm\.(\w+)", slice_after(planner, "var m = NutriTipidBoard.metaOf", 420))) | \
-             set(re.findall(r"\bm\.(\w+)", slice_after(assistant, "var m = B.metaOf", 420)))
+meta_reads = set(re.findall(r"\bm\.(\w+)", slice_after(assistant, "var m = B.metaOf", 420)))
 if not meta_reads or not meta_reads <= P["ClientMeta"]:
-    err("planner/assistant read dishmeta fields the server does not send: %s" % sorted(meta_reads - P["ClientMeta"]))
-extra_reads = set(re.findall(r"\bd\.(\w+)", slice_after(planner, "NutriTipidBoard.extraDishes().forEach", 520))) | \
-              set(re.findall(r"\bx\.(\w+)", slice_after(assistant, "B.extraDishes().forEach", 360)))
+    err("assistant reads dishmeta fields the server does not send: %s" % sorted(meta_reads - P["ClientMeta"]))
+extra_reads = set(re.findall(r"\bx\.(\w+)", slice_after(assistant, "B.extraDishes().forEach", 360)))
 if not extra_reads or not extra_reads <= (P["ClientExtraDish"] | OPTIONAL):
-    err("planner/assistant read extra-dish fields the server does not send: %s" % sorted(extra_reads - P["ClientExtraDish"] - OPTIONAL))
+    err("assistant reads extra-dish fields the server does not send: %s" % sorted(extra_reads - P["ClientExtraDish"] - OPTIONAL))
 
 idx = read("Views/Admin/Index.cshtml")
 dl = slice_after(idx, "function dishList()", 700)
@@ -216,7 +214,7 @@ for rel in VIEWS:
 def inline_scripts(t):
     out = []
     for m in re.finditer(r"<script>(.*?)</script>", t, re.S):
-        out.append(m.group(1).replace("@@", "@").replace("@Html.Raw(boardJson)", "null"))
+        out.append(m.group(1).replace("@@", "@").replace("@Html.Raw(boardJson)", "null").replace("@Html.Raw(weekJson)", "null"))
     return out
 
 for rel in VIEWS + ("Views/Shared/_SessionBridge.cshtml",):

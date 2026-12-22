@@ -1041,6 +1041,9 @@ namespace NutriTipid.Web.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<int?>("OwnerUserId")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("Price")
                         .HasPrecision(6, 2)
                         .HasColumnType("numeric(6,2)");
@@ -1074,7 +1077,10 @@ namespace NutriTipid.Web.Migrations
                     b.HasIndex("CategoryId");
 
                     b.HasIndex("Name")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"OwnerUserId\" IS NULL");
+
+                    b.HasIndex("OwnerUserId");
 
                     b.HasIndex("SourceId");
 
@@ -6071,6 +6077,11 @@ namespace NutriTipid.Web.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("NutriTipid.Web.Data.Entities.AppUser", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("NutriTipid.Web.Data.Entities.FoodSource", "Source")
                         .WithMany("FoodItems")
                         .HasForeignKey("SourceId")
@@ -6078,6 +6089,8 @@ namespace NutriTipid.Web.Migrations
                         .IsRequired();
 
                     b.Navigation("Category");
+
+                    b.Navigation("Owner");
 
                     b.Navigation("Source");
                 });

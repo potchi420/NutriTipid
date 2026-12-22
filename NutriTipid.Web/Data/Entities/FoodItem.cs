@@ -26,9 +26,13 @@ public class FoodItem
     public string? SourceRefs { get; set; }
     [MaxLength(300)]
     public string? Notes { get; set; }
+    /// <summary>Null for board dishes. Set for a student's own food: private to that student, never on the board or in the planner.
+    /// IsActive = false then means the student removed it from their foods (old intake rows still point at it).</summary>
+    public int? OwnerUserId { get; set; }
 
     public FoodCategory Category { get; set; } = null!;
     public FoodSource Source { get; set; } = null!;
+    public AppUser? Owner { get; set; }
     public ICollection<FoodNutrient> Nutrients { get; set; } = new List<FoodNutrient>();
     public ICollection<FoodIngredient> Ingredients { get; set; } = new List<FoodIngredient>();
     public ICollection<FoodAllergen> Allergens { get; set; } = new List<FoodAllergen>();

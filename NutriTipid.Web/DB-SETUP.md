@@ -106,6 +106,9 @@ SELECT "Email", "IsActive", "RemovedAt" FROM "AppUsers";
 SELECT "Name", "Price", "IsActive" FROM "FoodItem" WHERE "FoodId" > 67;   -- dishes added on the admin board
 ```
 
+**Step 5 (meal planner).** No schema change and no new migration: plans use the existing `MealPlan`, `MealPlanDetail` and
+`SwapHistory` tables.
+
 ## Troubleshooting
 
 - "ConnectionStrings:NutriTipid is not set" at startup: run the `user-secrets set` command from inside `NutriTipid.Web`.

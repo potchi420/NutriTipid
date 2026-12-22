@@ -36,7 +36,9 @@ public class FoodBoardService
 
     private IQueryable<FoodItem> FoodsWithDetails()
     {
+        // Board dishes only: a student's own foods are private and never reach the board, the planner or the admin pages.
         return _db.FoodItems
+            .Where(f => f.OwnerUserId == null)
             .Include(f => f.Category)
             .Include(f => f.Source)
             .Include(f => f.Nutrients).ThenInclude(n => n.Nutrient)
@@ -80,6 +82,12 @@ public class FoodBoardService
             Active = f.IsActive,
             Base = SeedNames.ContainsKey(f.FoodId),
         };
+    }
+
+    /// <summary>Every dish with its category, nutrients and allergens, switched-off ones too (the planner reads these).</summary>
+    public async Task<List<FoodItem>> GetFoodsAsync()
+    {
+        return await FoodsWithDetails().AsNoTracking().OrderBy(f => f.FoodId).ToListAsync();
     }
 
     /// <summary>Every dish (switched-off ones too) and the allergen lookup, for the admin board.</summary>
@@ -175,7 +183,7 @@ public class FoodBoardService
         {
             return ApiResult.Fail(error, "price");
         }
-        var food = await _db.FoodItems.FirstOrDefaultAsync(f => f.FoodId == foodId);
+        var food = await _db.FoodItems.FirstOrDefaultAsync(f => f.FoodId == foodId && f.OwnerUserId == null);
         if (food == null)
         {
             return ApiResult.Fail("That dish is no longer on the board.");
@@ -305,7 +313,7 @@ public class FoodBoardService
             .Include(f => f.Source)
             .Include(f => f.Nutrients).ThenInclude(n => n.Nutrient)
             .Include(f => f.Allergens)
-            .FirstOrDefaultAsync(f => f.FoodId == foodId);
+            .FirstOrDefaultAsync(f => f.FoodId == foodId && f.OwnerUserId == null);
         if (food == null)
         {
             return ApiResult.Fail("That dish is no longer on the board.");
@@ -443,7 +451,7 @@ public class FoodBoardService
         var except = exceptFoodId ?? -1;
         var names = await _db.FoodItems
             .AsNoTracking()
-            .Where(f => f.FoodId != except)
+            .Where(f => f.FoodId != except && f.OwnerUserId == null)
             .Select(f => f.Name)
             .ToListAsync();
         foreach (var pair in SeedNames)
@@ -495,7 +503,7 @@ public class FoodBoardService
     /// <summary>Switch a dish on or off the board (FoodItem.IsActive). Off dishes stay in the database and the admin list.</summary>
     public async Task<ApiResult> SetActiveAsync(int foodId, bool active)
     {
-        var food = await _db.FoodItems.FirstOrDefaultAsync(f => f.FoodId == foodId);
+        var food = await _db.FoodItems.FirstOrDefaultAsync(f => f.FoodId == foodId && f.OwnerUserId == null);
         if (food == null)
         {
             return ApiResult.Fail("That dish is no longer on the board.");
@@ -579,7 +587,7 @@ public class FoodBoardService
     /// Rows seeded with explicit ids leave the PostgreSQL id sequence at 1, so the first insert would collide.
     /// Moving the sequence to the current maximum is harmless when it is already there. Table and column are constants.
     /// </summary>
-    private async Task SyncSequenceAsync(string table, string column)
+    public async Task SyncSequenceAsync(string table, string column)
     {
         try
         {
