@@ -75,6 +75,12 @@ public class FoodBoardService
             Price = f.Price,
             Kcal = AmountOf(f, KcalCode) ?? 0,
             Protein = AmountOf(f, ProteinCode) ?? 0,
+            Carbs = AmountOf(f, "CARB"),
+            Fat = AmountOf(f, "FAT"),
+            Sodium = AmountOf(f, "NA"),
+            Iron = AmountOf(f, "FE"),
+            VitA = AmountOf(f, "VITA"),
+            VitC = AmountOf(f, "VITC"),
             Al = AllergenNames(f),
             Nsrc = BoardRules.TableSource(f.Source.Name),
             Source = f.Source.Name,
@@ -112,7 +118,47 @@ public class FoodBoardService
                 Used = usedByDish.Contains(a.AllergyId) || usedByUser.Contains(a.AllergyId),
             });
         }
+        snap.Reports = await ReportsAsync(foods);
         return snap;
+    }
+
+    /// <summary>"Not available" reports of the last seven days that no admin cleared, most students first.</summary>
+    private async Task<List<BoardReport>> ReportsAsync(List<FoodItem> foods)
+    {
+        var today = IntakeRules.Today();
+        var since = today.AddDays(-6);
+        var rows = await _db.DishReports.AsNoTracking()
+            .Where(x => x.ClearedAt == null && x.ReportDate >= since && x.Food.IsActive)
+            .Select(x => new { x.FoodId, x.UserId, x.ReportDate })
+            .ToListAsync();
+        return rows.GroupBy(x => x.FoodId)
+            .Select(g => new BoardReport
+            {
+                FoodId = g.Key,
+                Name = foods.FirstOrDefault(f => f.FoodId == g.Key)?.Name ?? string.Empty,
+                Students = g.Select(x => x.UserId).Distinct().Count(),
+                LastDate = ProgressService.FmtDate(g.Max(x => x.ReportDate)),
+                Today = g.Max(x => x.ReportDate) == today,
+            })
+            .OrderByDescending(x => x.Today).ThenByDescending(x => x.Students).ThenBy(x => x.Name, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    /// <summary>The admin has seen to it: the dish's open reports leave the list.</summary>
+    public async Task<ApiResult> ClearReportsAsync(int foodId)
+    {
+        await ClearOpenReportsAsync(foodId);
+        return await TrySaveAsync()
+            ? ApiResult.Success("Report cleared.", await GetBoardAsync())
+            : ApiResult.Fail(GenericMessage);
+    }
+
+    private async Task ClearOpenReportsAsync(int foodId)
+    {
+        foreach (var report in await _db.DishReports.Where(x => x.FoodId == foodId && x.ClearedAt == null).ToListAsync())
+        {
+            report.ClearedAt = DateTime.UtcNow;
+        }
     }
 
     /// <summary>
@@ -147,6 +193,12 @@ public class FoodBoardService
                     Al = al,
                     Kcal = AmountOf(f, KcalCode) ?? 0,
                     Protein = AmountOf(f, ProteinCode) ?? 0,
+                    Carbs = AmountOf(f, "CARB"),
+                    Fat = AmountOf(f, "FAT"),
+                    Sodium = AmountOf(f, "NA"),
+                    Iron = AmountOf(f, "FE"),
+                    VitA = AmountOf(f, "VITA"),
+                    VitC = AmountOf(f, "VITC"),
                     Source = table,
                 };
             }
@@ -253,6 +305,11 @@ public class FoodBoardService
             return ApiResult.Fail("Pick a nutrient source from the list.", "source");
         }
 
+        var otherError = BoardRules.OtherNutrientError(Others(req).Select(x => x.Amount));
+        if (otherError != null)
+        {
+            return ApiResult.Fail(otherError, "nutrients");
+        }
         if (!BoardRules.SellerOk(req.SoldAt))
         {
             return ApiResult.Fail("Pick where the dish is sold from the list.", "soldAt");
@@ -291,6 +348,7 @@ public class FoodBoardService
         };
         food.Nutrients.Add(new FoodNutrient { NutrientId = kcalNutrient.NutrientId, AmountPerServing = (decimal)req.Kcal!.Value });
         food.Nutrients.Add(new FoodNutrient { NutrientId = proteinNutrient.NutrientId, AmountPerServing = (decimal)req.Protein!.Value });
+        await SetOthersAsync(food, req);
         foreach (var a in picked)
         {
             food.Allergens.Add(new FoodAllergen { AllergyId = a.AllergyId });
@@ -367,6 +425,11 @@ public class FoodBoardService
             return ApiResult.Fail("Pick a nutrient source from the list.", "source");
         }
 
+        var otherError = BoardRules.OtherNutrientError(Others(req).Select(x => x.Amount));
+        if (otherError != null)
+        {
+            return ApiResult.Fail(otherError, "nutrients");
+        }
         if (!BoardRules.SellerOk(req.SoldAt))
         {
             return ApiResult.Fail("Pick where the dish is sold from the list.", "soldAt");
@@ -420,6 +483,7 @@ public class FoodBoardService
 
         SetNutrient(food, kcalNutrient, (decimal)req.Kcal!.Value);
         SetNutrient(food, proteinNutrient, (decimal)req.Protein!.Value);
+        await SetOthersAsync(food, req);
 
         var wanted = picked.Select(a => a.AllergyId).ToList();
         foreach (var old in food.Allergens.Where(x => !wanted.Contains(x.AllergyId)).ToList())
@@ -445,6 +509,28 @@ public class FoodBoardService
             return ApiResult.Fail(GenericMessage);
         }
         return ApiResult.Success("Dish saved.", await GetBoardAsync());
+    }
+
+    private static (string Code, double? Amount)[] Others(DishRequest req) => new[]
+    {
+        ("CARB", req.Carbs), ("FAT", req.Fat), ("NA", req.Sodium), ("FE", req.Iron), ("VITA", req.VitA), ("VITC", req.VitC),
+    };
+
+    /// <summary>Carbs to vitamin C as sent. No value removes the row, so "not known" never turns into 0.</summary>
+    private async Task SetOthersAsync(FoodItem food, DishRequest req)
+    {
+        var lookup = await _db.Nutrients.ToDictionaryAsync(n => n.Code);
+        foreach (var (code, amount) in Others(req))
+        {
+            if (!lookup.TryGetValue(code, out var nutrient)) continue;
+            if (amount != null)
+            {
+                SetNutrient(food, nutrient, (decimal)amount.Value);
+                continue;
+            }
+            var row = food.Nutrients.FirstOrDefault(n => n.NutrientId == nutrient.NutrientId);
+            if (row != null) food.Nutrients.Remove(row);
+        }
     }
 
     private static void SetNutrient(FoodItem food, Nutrient nutrient, decimal amount)
@@ -526,6 +612,8 @@ public class FoodBoardService
         if (food.IsActive != active)
         {
             food.IsActive = active;
+            // back on the board: the old reports are settled
+            if (active) await ClearOpenReportsAsync(foodId);
             if (!await TrySaveAsync())
             {
                 return ApiResult.Fail(GenericMessage);

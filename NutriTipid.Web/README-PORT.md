@@ -135,7 +135,7 @@ against the original page after whitespace normalisation and the link rewrites.
   | --- | --- |
   | GET `/api/admin/board` | all dishes (off ones too) and the allergen lookup |
   | POST `/api/admin/dishes` | add dish |
-  | POST `/api/admin/dishes/{id}/edit` | edit dish (name, category, price, kcal, protein, allergens, source, soldAt) |
+  | POST `/api/admin/dishes/{id}/edit` | edit dish (name, category, price, kcal, protein, allergens, source, soldAt, carbs, fat, sodium, iron, vitA, vitC) |
   | POST `/api/admin/dishes/{id}/price` | set price |
   | POST `/api/admin/dishes/{id}/active` | switch on or off `{ active }` |
   | POST `/api/admin/allergens` and `/api/admin/allergens/remove` | add or remove an allergen `{ name }` |
@@ -274,6 +274,13 @@ Checks: python3 tools/verify_step7.py. Tests: tests/NutriTipid.Tests/StatsRulesT
 - **Weekly report**: `/report?week=yyyy-MM-dd` (student) and `/clinic/report?p=&week=` (clinic, consent checked, each open is
   written to AccessLog). Last four weeks. Same figures as the other pages (`StatsService`).
 - **Sold at**: set per dish on the admin board. Only Pork sisig is filled in, it is the one dish the canteen interview names.
+- **Less money today** (`DayBudget`): "Today I only have P..." on the planner refits the ticked meals of today. The stored amount
+  is those pesos plus what today's other meals cost, so every later rebuild stays inside it. Only the planner and the dashboard's
+  day view use it, budget adherence keeps using the usual budget.
+- **Not available today** (`DishReport`): in the swap list and the dish sheet of today's meals. The dish is replaced for that
+  student for that day only, and the admin board lists it (number of students, no names) for seven days or until it is cleared.
+- **Dish nutrients**: the admin form takes all eight. Blank = not known (no `FoodNutrient` row). A dish without a sodium value is
+  left out of plans for students with hypertension, because it would count as 0 mg.
 - Unknown pages show `Views/Shared/NotFound.cshtml`. API calls keep their bare status codes.
 
   | Call | Does |
@@ -282,5 +289,8 @@ Checks: python3 tools/verify_step7.py. Tests: tests/NutriTipid.Tests/StatsRulesT
   | POST `/api/planner/generate` | new field `fresh`: the "Rebuild the rest" button, avoids the dishes it replaces |
   | POST `/api/planner/keep` | `{ day, slot, keep }` keep a meal when the week is rebuilt |
   | POST `/api/planner/hide` | `{ foodId, hide }` leave a dish out of plans and swaps, or allow it again |
+  | POST `/api/planner/today` | `{ amount, slots }` less money today, slots 0 to 3 (3 = snacks), amount null = usual budget |
+  | POST `/api/planner/unavailable` | `{ foodId }` sold out: replace it today and report it |
+  | POST `/api/admin/dishes/{id}/reports/clear` | the admin has seen to a report |
 
 Tests: `tests/NutriTipid.Tests/CorePlanningTests.cs`.

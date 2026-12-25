@@ -222,6 +222,8 @@
           if (m.al) d.al = m.al.slice();
           if (typeof m.kcal === "number") d.kcal = m.kcal;
           if (typeof m.protein === "number") d.protein = m.protein;
+          /* null means the admin has no value for it */
+          ["carbs", "fat", "sodium", "iron", "vitA", "vitC"].forEach(function (k) { if (typeof m[k] !== "undefined") d[k] = m[k]; });
         }
         d.price = B.priceOf(f.name, f.price);
         d.active = B.isActive(f.name);

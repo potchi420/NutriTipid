@@ -54,6 +54,13 @@ public class DishRequest
     public double? Price { get; set; }
     public double? Kcal { get; set; }
     public double? Protein { get; set; }
+    /// <summary>The other six nutrients per serving. Null = not known, which is not the same as 0.</summary>
+    public double? Carbs { get; set; }
+    public double? Fat { get; set; }
+    public double? Sodium { get; set; }
+    public double? Iron { get; set; }
+    public double? VitA { get; set; }
+    public double? VitC { get; set; }
     public List<string>? Allergens { get; set; }
     public string? Source { get; set; }
     /// <summary>Canteen, Carinderia or Both. Empty = not recorded.</summary>
@@ -76,6 +83,12 @@ public class BoardDish
     public decimal Price { get; set; }
     public double Kcal { get; set; }
     public double Protein { get; set; }
+    public double? Carbs { get; set; }
+    public double? Fat { get; set; }
+    public double? Sodium { get; set; }
+    public double? Iron { get; set; }
+    public double? VitA { get; set; }
+    public double? VitC { get; set; }
     public List<string> Al { get; set; } = new();
     /// <summary>PhilFCT, FNRI or USDA, or null for computed and surveyed values (the board shows no badge for those).</summary>
     public string? Nsrc { get; set; }
@@ -94,8 +107,19 @@ public class BoardAllergen
     public bool Used { get; set; }
 }
 
+/// <summary>A dish students could not buy, over the last seven days. No names, only how many students.</summary>
+public class BoardReport
+{
+    public int FoodId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int Students { get; set; }
+    public string LastDate { get; set; } = string.Empty;
+    public bool Today { get; set; }
+}
+
 public class BoardSnapshot
 {
+    public List<BoardReport> Reports { get; set; } = new();
     public List<BoardDish> Dishes { get; set; } = new();
     public List<BoardAllergen> Allergens { get; set; } = new();
 }
@@ -163,6 +187,13 @@ public class ClientMeta
     public List<string> Al { get; set; } = new();
     public double Kcal { get; set; }
     public double Protein { get; set; }
+    /// <summary>The other nutrients as the database has them now, null when a value is not known.</summary>
+    public double? Carbs { get; set; }
+    public double? Fat { get; set; }
+    public double? Sodium { get; set; }
+    public double? Iron { get; set; }
+    public double? VitA { get; set; }
+    public double? VitC { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Source { get; set; }
 }

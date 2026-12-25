@@ -161,6 +161,8 @@ profiles.forEach(([name, p]) => {
   });
   w("        Assert.Equal(" + arr(N.referral(p)) + ", _n.Referral(p).ToArray());");
   w("        Assert.Equal(" + cs(N.referralText(p)) + ", _n.ReferralText(p));");
+  w("        Assert.Equal(" + (N.healthGoal(p, p.goal) === undefined ? "null" : cs(N.healthGoal(p, p.goal))) + ", _n.HealthGoal(p, p.Goal));");
+  w("        Assert.Equal(" + cs(N.healthHold(p)) + ", _n.HealthHold(p));");
   if (p.allergies) {
     w("        Assert.Equal(" + arr(N.normalizeAllergens(p.allergies)) + ", _n.NormalizeAllergens(p.Allergies).ToArray());");
   }

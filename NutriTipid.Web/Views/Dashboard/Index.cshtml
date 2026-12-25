@@ -59,6 +59,7 @@
     <div class="dash-main">
       <div class="confirm-bar" id="confirmBar"></div>
       <p class="confirm-error" id="confirmError" role="alert" hidden></p>
+      <p class="short-line"><a href="/planner#today-money">Short on money today, or a dish is sold out?</a></p>
       <div id="mealSecs"></div>
       <div class="panel" style="margin-top:24px">
         <h2>Your week</h2>
@@ -823,14 +824,16 @@
     var logged = !!(eaten && eaten.logged);
     var when = idx === todayIdx() ? "today" : "on " + DAY_NAMES[idx];
 
-    var left = logged || (day && !future) ? budget - eaten.spent : null;
+    /* today can have less to spend than usual, set on the planner */
+    var dayBudget = day ? day.budget : budget;
+    var left = logged || (day && !future) ? dayBudget - eaten.spent : null;
     pesosLeft.classList.toggle("is-over", left !== null && left < 0);
     pesosLeft.textContent = left === null ? "\u2014" : left < 0 ? "\u2212P" + -left : "P" + left;
     pesosCap.textContent = !day ? "Your figures could not load. Reload the page."
       : future ? "That day is not here yet."
-      : left < 0 ? "over the P" + budget + " budget " + when
-      : "of P" + budget + " " + when;
-    pesosBar.style.width = (left === null ? 0 : pct(Math.round((budget - left) / budget * 100))) + "%";
+      : left < 0 ? "over the P" + dayBudget + " budget " + when
+      : "of P" + dayBudget + " " + when;
+    pesosBar.style.width = (left === null ? 0 : pct(Math.round(dayBudget > 0 ? (dayBudget - left) / dayBudget * 100 : 100))) + "%";
     if (week) {
       var weekLeft = budget * 7 - week.totalSpent;
       setText("pesosWeek", weekLeft < 0 ? "over by P" + -weekLeft + " this week" : "P" + weekLeft + " left of P" + budget * 7 + " this week");
@@ -881,7 +884,7 @@
     DAY_NAMES.forEach(function (name, d) {
       var day = stats ? stats.days[d] : null;
       var spend = day && (day.meals.length || day.plannedSpend) ? day.plannedSpend : null;
-      var over = spend !== null && spend > stats.budget;
+      var over = spend !== null && spend > day.budget;
       if (over) overDays.push(name);
       var chip = el("button", "day-tab" + (over ? " is-over" : ""), name.slice(0, 3) + (spend === null ? "" : " \u00B7 P" + spend));
       chip.type = "button";

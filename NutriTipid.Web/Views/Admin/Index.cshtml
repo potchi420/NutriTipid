@@ -32,6 +32,11 @@
       <p class="sheet-note" id="boardAlNote"></p>
     </div>
     <aside class="board-rail">
+      <section class="panel admin-sec is-hidden" id="reportPanel" aria-labelledby="reportTitle">
+        <h2 id="reportTitle">Reported as not available</h2>
+        <p class="verdict">By students in the last seven days. Deactivate a dish that is gone for good.</p>
+        <div id="reportList"></div>
+      </section>
       <div class="panel board-facts">
         <h2>Where the board data comes from</h2>
         <p class="verdict">Nutritional data is drawn from the PhilFCT and FNRI food composition tables, calculated per 100g and adjusted by serving size, with the USDA database filling in any missing items.</p>
@@ -78,6 +83,37 @@
       <input id="dishProtein" class="auth-input tabular" type="number" min="0" inputmode="numeric">
     </div>
   </div>
+  <div class="dish-2col">
+    <div>
+      <label class="auth-label" for="dishCarbs">Carbohydrate, grams</label>
+      <input id="dishCarbs" class="auth-input tabular" type="number" min="0" step="any" inputmode="decimal">
+    </div>
+    <div>
+      <label class="auth-label" for="dishFat">Fat, grams</label>
+      <input id="dishFat" class="auth-input tabular" type="number" min="0" step="any" inputmode="decimal">
+    </div>
+  </div>
+  <div class="dish-2col">
+    <div>
+      <label class="auth-label" for="dishSodium">Sodium, mg</label>
+      <input id="dishSodium" class="auth-input tabular" type="number" min="0" step="any" inputmode="decimal">
+    </div>
+    <div>
+      <label class="auth-label" for="dishIron">Iron, mg</label>
+      <input id="dishIron" class="auth-input tabular" type="number" min="0" step="any" inputmode="decimal">
+    </div>
+  </div>
+  <div class="dish-2col">
+    <div>
+      <label class="auth-label" for="dishVitA">Vitamin A, &micro;g</label>
+      <input id="dishVitA" class="auth-input tabular" type="number" min="0" step="any" inputmode="decimal">
+    </div>
+    <div>
+      <label class="auth-label" for="dishVitC">Vitamin C, mg</label>
+      <input id="dishVitC" class="auth-input tabular" type="number" min="0" step="any" inputmode="decimal">
+    </div>
+  </div>
+  <p class="sheet-note">All per serving. Leave a value blank when it is not known, 0 means the dish has none. Without sodium the dish stays out of plans for students with hypertension.</p>
   <span class="auth-label">Allergens</span>
   <div class="chip-row" id="dishAl"></div>
   <p class="sheet-note">Tagged allergens skip the plans of students who flag them. Lookups in use by a dish cannot be removed.</p>
@@ -133,7 +169,7 @@
   }
   function take(res) {
     if (res && res.ok && res.data && Array.isArray(res.data.dishes)) {
-      data = { dishes: res.data.dishes, allergens: res.data.allergens || [] };
+      data = { dishes: res.data.dishes, allergens: res.data.allergens || [], reports: res.data.reports || [] };
       loaded = true;
     }
     return res;
@@ -219,6 +255,7 @@
         rawCat: d.rawCat,
         al: d.al || [],
         nsrc: d.nsrc || null,
+        carbs: d.carbs, fat: d.fat, sodium: d.sodium, iron: d.iron, vitA: d.vitA, vitC: d.vitC,
         soldAt: d.soldAt || "",
         active: d.active,
         dot: v.dot,
@@ -254,7 +291,48 @@
       mapped + " of " + rows.length + " dishes map to a named composition table. " +
       sold + " have a recorded seller.";
   }
+  /* dishes students could not buy */
+  function renderReports() {
+    var panel = document.getElementById("reportPanel");
+    var host = document.getElementById("reportList");
+    var list = data.reports || [];
+    host.innerHTML = "";
+    panel.classList.toggle("is-hidden", !list.length);
+    list.forEach(function (r) {
+      var row = document.createElement("div");
+      row.className = "report-row";
+      var who = document.createElement("div");
+      var name = document.createElement("strong");
+      name.textContent = r.name;
+      var sub = document.createElement("span");
+      sub.textContent = r.students + (r.students === 1 ? " student" : " students") + ", last " + (r.today ? "today" : r.lastDate);
+      who.appendChild(name);
+      who.appendChild(sub);
+      row.appendChild(who);
+      var acts = document.createElement("div");
+      acts.className = "report-acts";
+      [["Clear", "/api/admin/dishes/" + r.foodId + "/reports/clear", {}, "Clear the reports for "], ["Deactivate", "/api/admin/dishes/" + r.foodId + "/active", { active: false }, "Deactivate "]].forEach(function (a) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "sheet-btn";
+        b.textContent = a[0];
+        b.setAttribute("aria-label", a[3] + r.name);
+        b.addEventListener("click", function () {
+          b.disabled = true;
+          api("POST", a[1], a[2]).then(function (res) {
+            take(res);
+            if (!res.ok) countEl.textContent = res.message;
+            renderBoard();
+          });
+        });
+        acts.appendChild(b);
+      });
+      row.appendChild(acts);
+      host.appendChild(row);
+    });
+  }
   function renderBoard() {
+    renderReports();
     var all = dishList();
     renderTally(all);
     var pool = all.filter(function (d) { return state.showOff || d.active; });
@@ -325,7 +403,8 @@
     strong.textContent = d.name;
     who.appendChild(strong);
     var meta = document.createElement("span");
-    meta.textContent = d.cat + (d.nsrc ? " \u00B7 " + d.nsrc : "") + " \u00B7 " + d.kcal + " kcal \u00B7 " + d.protein + "g protein" + (d.soldAt ? " \u00B7 " + soldText(d.soldAt) : "");
+    meta.textContent = d.cat + (d.nsrc ? " \u00B7 " + d.nsrc : "") + " \u00B7 " + d.kcal + " kcal \u00B7 " + d.protein + "g protein" + (d.soldAt ? " \u00B7 " + soldText(d.soldAt) : "") +
+      (d.sodium === null ? " \u00B7 no sodium value" : "");
     who.appendChild(meta);
     if ((d.al || []).length) {
       var pills = document.createElement("div");
@@ -467,6 +546,14 @@
   var dishPrice = document.getElementById("dishPrice");
   var dishKcal = document.getElementById("dishKcal");
   var dishProtein = document.getElementById("dishProtein");
+  /* the six optional nutrients, blank = not known */
+  var OTHER = [["carbs", "dishCarbs"], ["fat", "dishFat"], ["sodium", "dishSodium"], ["iron", "dishIron"], ["vitA", "dishVitA"], ["vitC", "dishVitC"]];
+  function fillOther(d) {
+    OTHER.forEach(function (o) {
+      var v = d ? d[o[0]] : null;
+      document.getElementById(o[1]).value = typeof v === "number" ? v : "";
+    });
+  }
   var dishAl = document.getElementById("dishAl");
   var dishNsrc = document.getElementById("dishNsrc");
   var dishSold = document.getElementById("dishSold");
@@ -570,6 +657,7 @@
       dishPrice.value = "";
       dishKcal.value = "";
       dishProtein.value = "";
+      fillOther(null);
       buildAlChips([]);
       dishNsrc.value = "Computed";
       dishSold.value = "";
@@ -584,6 +672,7 @@
       dishPrice.value = d.price;
       dishKcal.value = d.kcal;
       dishProtein.value = d.protein;
+      fillOther(d);
       buildAlChips(d.al || []);
       dishNsrc.value = d.nsrc || "Computed";
       dishSold.value = d.soldAt || "";
@@ -623,6 +712,15 @@
       return;
     }
     var body = { name: name, cat: cat, price: price, kcal: kcal, protein: prot, allergens: al, source: nsrc, soldAt: dishSold.value };
+    var badOther = OTHER.some(function (o) {
+      var input = document.getElementById(o[1]);
+      var t = input.value.trim();
+      /* a half typed number reads as empty, the browser flags it */
+      if (input.validity.badInput || (t !== "" && !(Number(t) >= 0))) return true;
+      body[o[0]] = t === "" ? null : Number(t);
+      return false;
+    });
+    if (badOther) { dishErr.textContent = "Use zero or more, or leave a nutrient blank when it is not known."; return; }
     dishSave.disabled = true;
     if (mode === "add") {
       api("POST", "/api/admin/dishes", body).then(done);

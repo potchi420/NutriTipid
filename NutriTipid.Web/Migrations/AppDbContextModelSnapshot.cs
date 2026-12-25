@@ -397,6 +397,56 @@ namespace NutriTipid.Web.Migrations
                     b.ToTable("AppUsers", (string)null);
                 });
 
+            modelBuilder.Entity("NutriTipid.Web.Data.Entities.DayBudget", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("BudgetDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)");
+
+                    b.HasKey("UserId", "BudgetDate");
+
+                    b.ToTable("DayBudget", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DayBudget_Amount", "\"Amount\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("NutriTipid.Web.Data.Entities.DishReport", b =>
+                {
+                    b.Property<int>("ReportId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("ReportId"));
+
+                    b.Property<DateTime?>("ClearedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("FoodId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("ReportDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ReportId");
+
+                    b.HasIndex("FoodId");
+
+                    b.HasIndex("UserId", "FoodId", "ReportDate")
+                        .IsUnique();
+
+                    b.ToTable("DishReport", (string)null);
+                });
+
             modelBuilder.Entity("NutriTipid.Web.Data.Entities.FoodAllergen", b =>
                 {
                     b.Property<int>("FoodId")
@@ -1065,6 +1115,10 @@ namespace NutriTipid.Web.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<string>("SoldAt")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<int>("SourceId")
                         .HasColumnType("integer");
 
@@ -1089,6 +1143,8 @@ namespace NutriTipid.Web.Migrations
                             t.HasCheckConstraint("CK_FoodItem_DataMethod", "\"DataMethod\" IN ('Direct', 'Computed', 'Estimate')");
 
                             t.HasCheckConstraint("CK_FoodItem_Price", "\"Price\" >= 0");
+
+                            t.HasCheckConstraint("CK_FoodItem_SoldAt", "\"SoldAt\" IN ('Canteen', 'Carinderia', 'Both')");
                         });
 
                     b.HasData(
@@ -1655,6 +1711,7 @@ namespace NutriTipid.Web.Migrations
                             ServingGrams = 150.0m,
                             ServingQty = 1.00m,
                             ServingUnit = "serving",
+                            SoldAt = "Canteen",
                             SourceId = 4,
                             SourceRefs = "D143; F163; F166; F174; K008"
                         },
@@ -5546,6 +5603,11 @@ namespace NutriTipid.Web.Migrations
                     b.Property<DateOnly>("EndDate")
                         .HasColumnType("date");
 
+                    b.Property<bool>("ExtraRice")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date");
 
@@ -5592,6 +5654,11 @@ namespace NutriTipid.Web.Migrations
 
                     b.Property<int>("FoodId")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("Kept")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<int>("MealTypeId")
                         .HasColumnType("integer");
@@ -5900,6 +5967,21 @@ namespace NutriTipid.Web.Migrations
                     b.ToTable("UserHealthCondition", (string)null);
                 });
 
+            modelBuilder.Entity("NutriTipid.Web.Data.Entities.UserHiddenFood", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FoodId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserId", "FoodId");
+
+                    b.HasIndex("FoodId");
+
+                    b.ToTable("UserHiddenFood", (string)null);
+                });
+
             modelBuilder.Entity("NutriTipid.Web.Data.Entities.UserProfile", b =>
                 {
                     b.Property<int>("ProfileId")
@@ -6036,6 +6118,36 @@ namespace NutriTipid.Web.Migrations
                     b.Navigation("ViewedUser");
 
                     b.Navigation("Viewer");
+                });
+
+            modelBuilder.Entity("NutriTipid.Web.Data.Entities.DayBudget", b =>
+                {
+                    b.HasOne("NutriTipid.Web.Data.Entities.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("NutriTipid.Web.Data.Entities.DishReport", b =>
+                {
+                    b.HasOne("NutriTipid.Web.Data.Entities.FoodItem", "Food")
+                        .WithMany()
+                        .HasForeignKey("FoodId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NutriTipid.Web.Data.Entities.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Food");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("NutriTipid.Web.Data.Entities.FoodAllergen", b =>
@@ -6286,6 +6398,25 @@ namespace NutriTipid.Web.Migrations
                     b.Navigation("Condition");
 
                     b.Navigation("Profile");
+                });
+
+            modelBuilder.Entity("NutriTipid.Web.Data.Entities.UserHiddenFood", b =>
+                {
+                    b.HasOne("NutriTipid.Web.Data.Entities.FoodItem", "Food")
+                        .WithMany()
+                        .HasForeignKey("FoodId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NutriTipid.Web.Data.Entities.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Food");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("NutriTipid.Web.Data.Entities.UserProfile", b =>

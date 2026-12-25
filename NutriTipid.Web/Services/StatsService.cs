@@ -38,6 +38,8 @@ public class StatsService
         public List<IntakeLog> Intake { get; init; } = new();
         /// <summary>Accepted swaps by the Monday of the plan they changed.</summary>
         public ILookup<DateOnly, SwapHistory> Swaps { get; init; } = Array.Empty<SwapHistory>().ToLookup(_ => DateOnly.MinValue);
+        /// <summary>Days with a budget of their own. The adherence figures keep using the usual budget.</summary>
+        public Dictionary<DateOnly, double> DayBudgets { get; init; } = new();
         public Dictionary<int, FoodItem> Foods { get; init; } = new();
         public Dictionary<int, PlannerDish> Dishes { get; init; } = new();
     }
@@ -79,6 +81,10 @@ public class StatsService
         var swaps = await _db.SwapHistories.AsNoTracking()
             .Include(s => s.Detail).ThenInclude(d => d!.Plan)
             .Where(s => ids.Contains(s.UserId) && s.Accepted && s.CreatedAt >= sinceUtc)
+            .ToListAsync();
+
+        var dayBudgets = await _db.DayBudgets.AsNoTracking()
+            .Where(b => ids.Contains(b.UserId) && b.BudgetDate >= thisMonday)
             .ToListAsync();
 
         var foodIds = plans.SelectMany(p => p.Details.Select(d => d.FoodId))
@@ -129,6 +135,7 @@ public class StatsService
                 Plans = plans.Where(p => p.UserId == id).GroupBy(p => p.StartDate).ToDictionary(g => g.Key, g => g.Last()),
                 Intake = intake.Where(l => l.UserId == id).ToList(),
                 Swaps = swaps.Where(s => s.UserId == id).ToLookup(WeekOf),
+                DayBudgets = dayBudgets.Where(b => b.UserId == id).ToDictionary(b => b.BudgetDate, b => (double)b.Amount),
                 Foods = byId,
                 Dishes = dishes,
             };
@@ -285,6 +292,7 @@ public class StatsService
                 CanConfirm = date <= today && data.FirstPlan != null && date >= data.FirstPlan && meals.Count > 0,
                 Eaten = StatsRules.Day(date, eaten, data.Targets, _nutrition),
                 Meals = meals,
+                Budget = data.DayBudgets.TryGetValue(date, out var own) ? own : data.Targets.Budget,
                 PlannedSpend = meals.Sum(m => m.Price) + extras,
             });
         }

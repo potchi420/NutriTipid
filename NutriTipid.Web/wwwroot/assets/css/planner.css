@@ -449,6 +449,65 @@ select.auth-input {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+/* less money today, under the day */
+.today-box {
+  margin-top: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.today-box form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.today-box .auth-input {
+  width: 84px;
+  padding: 8px 10px;
+}
+.today-for {
+  color: var(--muted);
+}
+.today-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.today-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.today-slot input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+.today-box .sheet-btn {
+  margin-left: auto;
+}
+.today-state {
+  display: flex;
+  align-items: center;
+  gap: 10px 20px;
+  margin-bottom: 12px;
+}
+.today-state.is-hidden {
+  display: none;
+}
+.plan-main .today-box .form-note {
+  margin: 0;
+}
+.plan-main .today-box #todayMsg:not(:empty) {
+  margin-top: 10px;
+}
+.swap-out {
+  margin: 12px 0 0;
+}
 .rebuild-row {
   display: flex;
   align-items: center;

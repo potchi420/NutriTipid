@@ -41,6 +41,8 @@ public class StatsDayDto
     public List<PlanMealDto> Meals { get; set; } = new();
     /// <summary>Planned meals plus added servings, in pesos. Not the same as what was eaten.</summary>
     public double PlannedSpend { get; set; }
+    /// <summary>The day's pesos: the usual budget, or its own when the student had less that day.</summary>
+    public double Budget { get; set; }
 }
 
 /// <summary>One planned meal. A confirmed one shows what was recorded, even if the plan changed since.</summary>

@@ -140,7 +140,8 @@ The app fails on food queries until the migration is applied. Stop the app, then
 ## Step 8 migration (required)
 
 One migration for the core planning features. It adds `MealPlanDetail.Kept`, `MealPlan.ExtraRice`, `FoodItem.SoldAt`
-(Canteen, Carinderia, Both or null) and the table `UserHiddenFood` (UserId, FoodId). Existing rows stay as they are. This
+(Canteen, Carinderia, Both or null) and three tables: `UserHiddenFood` (UserId, FoodId), `DayBudget` (UserId, BudgetDate,
+Amount) and `DishReport` (ReportId, UserId, FoodId, ReportDate, ClearedAt). Existing rows stay as they are. This
 differs from the project's data dictionary, so update the dictionary.
 The app fails on food and plan queries until it is applied. Stop the app, then from the NutriTipid.Web folder:
 

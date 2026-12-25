@@ -15,7 +15,8 @@ public static class BoardRules
     public const string PriceMessage = "Vendors round to fives.";
     public const string PriceTooHighMessage = "Price looks off. Use under P10,000.";
     public const string WholeMessage = "kcal and protein need whole numbers.";
-    public const string NutrientTooHighMessage = "kcal and protein look too high.";
+    public const string NutrientTooHighMessage = "A nutrient value looks too high.";
+    public const string OtherNutrientMessage = "Use zero or more, or leave a nutrient blank when it is not known.";
     public const string NameRequiredMessage = "Give the dish a name.";
     public const string NameTakenMessage = "That name is already on the board.";
     public const string NameTooLongMessage = "Keep the name to 60 characters or fewer.";
@@ -179,6 +180,18 @@ public static class BoardRules
     public static string? TableSource(string? sourceName)
     {
         return sourceName == "PhilFCT" || sourceName == "FNRI" || sourceName == "USDA" ? sourceName : null;
+    }
+
+    /// <summary>Carbs, fat, sodium, iron, vitamins A and C: empty is allowed (not known), else zero or more, decimals are fine.</summary>
+    public static string? OtherNutrientError(IEnumerable<double?> amounts)
+    {
+        foreach (var amount in amounts)
+        {
+            if (amount is not { } v) continue;
+            if (double.IsNaN(v) || double.IsInfinity(v) || v < 0) return OtherNutrientMessage;
+            if (v > MaxNutrient) return NutrientTooHighMessage;
+        }
+        return null;
     }
 
     /// <summary>FoodItem.SoldAt values. Empty means not recorded.</summary>

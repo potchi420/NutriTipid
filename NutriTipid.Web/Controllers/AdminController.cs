@@ -106,6 +106,14 @@ public class AdminController : Controller
         return await RunAsync(_ => _board.SetActiveAsync(id, req.Active));
     }
 
+    /// <summary>Clears a dish's "not available" reports.</summary>
+    [HttpPost("api/admin/dishes/{id:int}/reports/clear")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ClearReports(int id)
+    {
+        return await RunAsync(_ => _board.ClearReportsAsync(id));
+    }
+
     [HttpPost("api/admin/allergens")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> AddAllergen([FromBody] NameRequest? req)

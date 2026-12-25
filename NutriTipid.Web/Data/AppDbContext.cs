@@ -27,6 +27,8 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>
     public DbSet<FoodIngredient> FoodIngredients => Set<FoodIngredient>();
     public DbSet<FoodAllergen> FoodAllergens => Set<FoodAllergen>();
     public DbSet<UserHiddenFood> UserHiddenFoods => Set<UserHiddenFood>();
+    public DbSet<DayBudget> DayBudgets => Set<DayBudget>();
+    public DbSet<DishReport> DishReports => Set<DishReport>();
     public DbSet<MealType> MealTypes => Set<MealType>();
     public DbSet<MealPlan> MealPlans => Set<MealPlan>();
     public DbSet<MealPlanDetail> MealPlanDetails => Set<MealPlanDetail>();
@@ -214,6 +216,28 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>
         {
             e.ToTable("UserHiddenFood");
             e.HasKey(x => new { x.UserId, x.FoodId });
+            e.HasOne(x => x.User).WithMany()
+                .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Food).WithMany()
+                .HasForeignKey(x => x.FoodId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<DayBudget>(e =>
+        {
+            e.ToTable("DayBudget", t => t.HasCheckConstraint("CK_DayBudget_Amount", "\"Amount\" >= 0"));
+            e.HasKey(x => new { x.UserId, x.BudgetDate });
+            e.Property(x => x.Amount).HasPrecision(8, 2);
+            e.HasOne(x => x.User).WithMany()
+                .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<DishReport>(e =>
+        {
+            e.ToTable("DishReport");
+            e.HasKey(x => x.ReportId);
+            e.Property(x => x.ClearedAt).HasColumnType("timestamp with time zone");
+            // one report per student, dish and day
+            e.HasIndex(x => new { x.UserId, x.FoodId, x.ReportDate }).IsUnique();
             e.HasOne(x => x.User).WithMany()
                 .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Food).WithMany()

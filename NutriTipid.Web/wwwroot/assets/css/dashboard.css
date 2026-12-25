@@ -504,3 +504,9 @@ label.meal-check {
     animation: none;
   }
 }
+
+.short-line {
+  margin: 10px 0 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}

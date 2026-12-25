@@ -20,6 +20,8 @@ public class WeekDto
     public bool Next { get; set; }
     /// <summary>The dishes the student hid.</summary>
     public List<HiddenDto> Hidden { get; set; } = new();
+    /// <summary>Per day: a budget of its own, null on the usual budget.</summary>
+    public double?[] DayBudgets { get; set; } = Array.Empty<double?>();
 }
 
 public class HiddenDto
@@ -193,6 +195,19 @@ public class KeepRequest : PlannerRequest
     public int Day { get; set; }
     public int Slot { get; set; }
     public bool Keep { get; set; }
+}
+
+public class TodayBudgetRequest : PlannerRequest
+{
+    /// <summary>Pesos for the picked meals. Null = back to the usual budget.</summary>
+    public double? Amount { get; set; }
+    /// <summary>0 breakfast, 1 lunch, 2 dinner, 3 snacks. Null = every meal not eaten yet.</summary>
+    public List<int>? Slots { get; set; }
+}
+
+public class UnavailableRequest : PlannerRequest
+{
+    public int FoodId { get; set; }
 }
 
 public class HideRequest : PlannerRequest

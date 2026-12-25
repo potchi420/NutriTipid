@@ -28,6 +28,7 @@ public class PlannerService
     private static readonly double[] ReplacedPen = { 1.5, 1.0, 0.5 };
     private const string RiceMessage = "Plain rice is part of every ulam meal, so it cannot be hidden.";
     private static readonly int PlainRiceId = FoodSeed.FoodItems.First(f => f.Name == PlannerDishes.PlainRice).FoodId;
+    private const int MaxTodayBudget = 1000;
     private const string LockedMessage = "That meal is already in the past or marked as eaten.";
     private const string GoneMessage = "That dish is no longer on the board.";
     private const string NoPlanMessage = "Your plan changed. Reload the page to see the new one.";
@@ -146,7 +147,7 @@ public class PlannerService
             stay[day] = new PlannerMeal?[5];
             if (before == null) continue;
             if (IsPast(start, day)) fromHome[day] = before.FromHome[day];
-            StayingMeals(before.Week[day], IsPast(start, day), engine).CopyTo(stay[day], 0);
+            StayingMeals(before.Week[day], IsPast(start, day), engine, day).CopyTo(stay[day], 0);
             // a campus breakfast that stays keeps the day's setting
             if (stay[day][0] != null) fromHome[day] = before.FromHome[day];
         }
@@ -206,17 +207,17 @@ public class PlannerService
     /// The meals of a day a rebuild leaves alone, null for the free slots. When the kept meals of an open day cost more
     /// than the (new) budget, the dearest ones are let go first.
     /// </summary>
-    private static PlannerMeal?[] StayingMeals(List<PlannerRow> rows, bool past, PlannerEngine engine, int? replaceFoodId = null)
+    private static PlannerMeal?[] StayingMeals(List<PlannerRow> rows, bool past, PlannerEngine engine, int day)
     {
         var stay = new PlannerMeal?[5];
         for (var slot = 0; slot < rows.Count; slot++)
         {
             var r = rows[slot];
             if (past || r.Confirmed) stay[slot] = r.Meal;
-            else if (r.Kept && r.Meal.Main?.FoodId != replaceFoodId && Fits(r.Meal, engine)) stay[slot] = r.Meal;
+            else if (r.Kept && Fits(r.Meal, engine, day)) stay[slot] = r.Meal;
         }
         if (past) return stay;
-        while (stay.Sum(m => m?.Price ?? 0) > engine.Budget)
+        while (stay.Sum(m => m?.Price ?? 0) > engine.BudgetOn(day))
         {
             var dearest = Enumerable.Range(0, rows.Count).Where(i => stay[i] != null && !rows[i].Confirmed)
                 .OrderByDescending(i => stay[i]!.Price).Cast<int?>().FirstOrDefault();
@@ -232,10 +233,10 @@ public class PlannerService
         return stay;
     }
 
-    /// <summary>On the board, not hidden and free of the student's allergens.</summary>
-    private static bool Fits(PlannerMeal meal, PlannerEngine engine)
+    /// <summary>On the board, not hidden, not sold out that day and free of the student's allergens.</summary>
+    private static bool Fits(PlannerMeal meal, PlannerEngine engine, int day)
     {
-        return meal.Main != null && !engine.IsHiddenFood(meal.Main.FoodId) && meal.Parts.All(p => engine.IsLive(p.FoodId)) && engine.Ok(meal);
+        return meal.Main != null && !engine.IsLeftOutFood(meal.Main.FoodId) && !engine.IsUnavailable(day, meal.Main.FoodId) && meal.Parts.All(p => engine.IsLive(p.FoodId)) && engine.Ok(meal);
     }
 
     /// <summary>Replace one meal. The dish must be on the board, fit the slot and carry none of the user's allergens.</summary>
@@ -304,7 +305,7 @@ public class PlannerService
         if (restored == null) return ApiResult.Fail(NoPlanMessage);
 
         restored.FromHome[req.Day] = req.FromHome;
-        var stay = StayingMeals(restored.Week[req.Day], IsPast(plan.StartDate, req.Day), loaded.Engine);
+        var stay = StayingMeals(restored.Week[req.Day], IsPast(plan.StartDate, req.Day), loaded.Engine, req.Day);
         stay[0] = null;
         await RefillDayAsync(userId, plan, loaded, restored, req.Day, stay);
         await ClearConfirmationAsync(userId, plan, req.Day, 0);
@@ -382,11 +383,124 @@ public class PlannerService
         return ApiResult.Success(string.Empty, shown);
     }
 
+    /// <summary>
+    /// "I only have this much today": refit the chosen meals of today that are not eaten yet. The money is for those
+    /// meals only, so the stored day budget is that amount plus what today's other meals cost. Without an amount the day
+    /// goes back to the usual budget.
+    /// </summary>
+    public async Task<ApiResult> SetTodayBudgetAsync(int userId, TodayBudgetRequest req)
+    {
+        req.Next = false;
+        if (req.Amount is { } typed && (double.IsNaN(typed) || typed < 0 || typed > MaxTodayBudget))
+        {
+            return ApiResult.Fail("Use an amount from P0 to P" + MaxTodayBudget + ".", "amount");
+        }
+        var plan = await ActivePlanAsync(userId, true, StartOf(req));
+        if (plan == null) return ApiResult.Fail(NoPlanMessage);
+        var today = Today();
+        var day = today.DayNumber - plan.StartDate.DayNumber;
+        var loaded = await LoadAsync(userId, req, plan);
+        var restored = Restore(plan, loaded);
+        if (restored == null) return ApiResult.Fail(NoPlanMessage);
+
+        // slot 3 stands for both snacks
+        var rows = restored.Week[day];
+        var picked = Enumerable.Range(0, 5)
+            .Where(s => (req.Slots == null || req.Slots.Contains(Math.Min(s, 3))) && (s >= rows.Count || !rows[s].Confirmed))
+            .Where(s => s > 0 || !rows[0].Packed)
+            .ToHashSet();
+        if (!picked.Any(s => s < 4))
+        {
+            return ApiResult.Fail(rows.All(r => r.Confirmed) ? "Today's meals are all marked as eaten." : "Pick at least one meal.", "slots");
+        }
+
+        var row = await _db.DayBudgets.FirstOrDefaultAsync(b => b.UserId == userId && b.BudgetDate == today);
+        if (req.Amount is { } amount)
+        {
+            if (row == null)
+            {
+                row = new DayBudget { UserId = userId, BudgetDate = today };
+                _db.DayBudgets.Add(row);
+            }
+            row.Amount = (decimal)(Math.Floor(amount) + rows.Where((_, s) => !picked.Contains(s)).Sum(r => r.Meal.Price));
+        }
+        else if (row != null)
+        {
+            _db.DayBudgets.Remove(row);
+        }
+        if (!await TrySaveAsync()) return ApiResult.Fail(FoodBoardService.GenericMessage);
+
+        loaded = await LoadAsync(userId, req, plan);
+        restored = Restore(plan, loaded);
+        if (restored == null) return ApiResult.Fail(NoPlanMessage);
+        rows = restored.Week[day];
+        var stay = new PlannerMeal?[5];
+        for (var slot = 0; slot < rows.Count; slot++)
+        {
+            if (!picked.Contains(slot) || (rows[slot].Kept && Fits(rows[slot].Meal, loaded.Engine, day))) stay[slot] = rows[slot].Meal;
+        }
+        // kept meals the money cannot cover are let go, the dearest first
+        while (stay.Sum(m => m?.Price ?? 0) > loaded.Engine.BudgetOn(day))
+        {
+            var dearest = picked.Where(s => stay[s] != null).OrderByDescending(s => stay[s]!.Price).Cast<int?>().FirstOrDefault();
+            if (dearest == null) break;
+            stay[dearest.Value] = null;
+        }
+        await RefillDayAsync(userId, plan, loaded, restored, day, stay, !picked.Contains(3));
+        return await SavedAsync(plan, loaded, restored);
+    }
+
+    /// <summary>
+    /// A dish the student could not buy today: note it for the admin and replace it in today's meals that are not eaten
+    /// yet, kept ones too. Other days stay as they are.
+    /// </summary>
+    public async Task<ApiResult> ReportUnavailableAsync(int userId, UnavailableRequest req)
+    {
+        req.Next = false;
+        var plan = await ActivePlanAsync(userId, true, StartOf(req));
+        if (plan == null) return ApiResult.Fail(NoPlanMessage);
+        var today = Today();
+        var day = today.DayNumber - plan.StartDate.DayNumber;
+        var loaded = await LoadAsync(userId, req, plan);
+        var restored = Restore(plan, loaded);
+        if (restored == null) return ApiResult.Fail(NoPlanMessage);
+        bool Hit(PlannerRow r) => !r.Confirmed && r.Meal.Main?.FoodId == req.FoodId;
+        if (!restored.Week[day].Any(Hit)) return ApiResult.Fail("That dish is not in today's meals.");
+
+        if (!await _db.DishReports.AnyAsync(x => x.UserId == userId && x.FoodId == req.FoodId && x.ReportDate == today))
+        {
+            _db.DishReports.Add(new DishReport { UserId = userId, FoodId = req.FoodId, ReportDate = today });
+            if (!await TrySaveAsync()) return ApiResult.Fail(FoodBoardService.GenericMessage);
+        }
+
+        loaded = await LoadAsync(userId, req, plan);
+        restored = Restore(plan, loaded);
+        if (restored == null) return ApiResult.Fail(NoPlanMessage);
+        var rows = restored.Week[day];
+        var gone = rows.FindIndex(Hit);
+        var name = rows[gone].Meal.Base?.Name ?? rows[gone].Meal.Name;
+        var stay = new PlannerMeal?[5];
+        for (var slot = 0; slot < rows.Count; slot++)
+        {
+            if (!Hit(rows[slot])) stay[slot] = rows[slot].Meal;
+        }
+        await RefillDayAsync(userId, plan, loaded, restored, day, stay, rows.Count < 5);
+        var saved = await SavedAsync(plan, loaded, restored);
+        if (saved.Ok)
+        {
+            var now = restored.Week[day][Math.Min(gone, restored.Week[day].Count - 1)].Meal;
+            saved.Message = name + " is out for today" + (now.Packed ? ", and nothing else fits your budget. " : ", you have " + now.Name + " instead. ")
+                + "The admin was told.";
+        }
+        return saved;
+    }
+
     /// <summary>Rebuild one day around the meals in stay and write the changed slots back to the plan (not saved yet).</summary>
-    private async Task RefillDayAsync(int userId, MealPlan plan, Loaded loaded, Restored restored, int day, PlannerMeal?[] stay)
+    private async Task RefillDayAsync(int userId, MealPlan plan, Loaded loaded, Restored restored, int day, PlannerMeal?[] stay,
+        bool oneSnack = false)
     {
         var before = restored.Week[day];
-        var rows = loaded.Engine.RebuildDay(restored.Week, day, restored.FromHome[day], stay);
+        var rows = loaded.Engine.RebuildDay(restored.Week, day, restored.FromHome[day], stay, oneSnack);
         // snacks are told apart by row order only, so they are written in slot order over the rows already there
         for (var slot = rows.Count; slot < before.Count; slot++) RemoveSlot(plan, day, rows.Count, loaded.Engine);
         for (var slot = 0; slot < rows.Count; slot++)
@@ -479,11 +593,21 @@ public class PlannerService
             .Select(l => new { l.LogDate, Slot = l.PlanSlot!.Value })
             .ToListAsync();
 
+        var dayBudgets = await _db.DayBudgets.AsNoTracking()
+            .Where(b => b.UserId == userId && b.BudgetDate >= start && b.BudgetDate <= end)
+            .ToListAsync();
+        var reports = await _db.DishReports.AsNoTracking()
+            .Where(x => x.UserId == userId && x.ReportDate >= start && x.ReportDate <= end)
+            .ToListAsync();
+
         var extraRice = req.ExtraRice || (plan != null && plan.ExtraRice);
         var options = new PlannerOptions
         {
             Hidden = hidden.Select(h => h.FoodId).ToList(),
             Recent = await RecentAsync(userId, start, req is GenerateRequest { Fresh: true } ? replaced : null),
+            DayBudgets = dayBudgets.ToDictionary(b => b.BudgetDate.DayNumber - start.DayNumber, b => (double)b.Amount),
+            Unavailable = reports.GroupBy(x => x.ReportDate.DayNumber - start.DayNumber)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.FoodId).ToHashSet()),
         };
         var engine = new PlannerEngine(_nutrition, dishes, PlannerEngine.BudgetFor(dto?.Budget), refs, dto?.Allergies, known, extraRice, options);
         return new Loaded(engine, refs, confirmed.Select(c => (c.LogDate.DayNumber - start.DayNumber, c.Slot)).ToHashSet(), hidden);
@@ -727,6 +851,7 @@ public class PlannerService
             },
             Next = plan.StartDate > Today(),
             Hidden = loaded.Hidden,
+            DayBudgets = Enumerable.Range(0, 7).Select(loaded.Engine.OwnBudgetOn).ToArray(),
             Days = restored.Week.Select((rows, day) => rows.Select(x => new RowDto
             {
                 Slot = x.Slot,

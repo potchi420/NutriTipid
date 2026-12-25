@@ -231,6 +231,45 @@
   outline-offset: 2px;
 }
 
+/* dishes students reported as not available */
+.report-row {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.report-row strong {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.report-row span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.report-acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+#reportList {
+  margin-top: 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+#reportPanel {
+  max-height: 55%;
+}
+@media (max-width: 1000px) {
+  #reportPanel {
+    max-height: none;
+  }
+}
+.board-rail .panel.board-facts {
+  flex: 1 1 0;
+  height: auto;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
 /* dish add and edit sheet form, the drawer chrome sits apart from this */
 .dish-2col {
   display: grid;

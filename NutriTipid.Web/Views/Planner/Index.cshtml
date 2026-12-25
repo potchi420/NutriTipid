@@ -59,6 +59,20 @@
           </div>
         </div>
         <p class="form-note is-hidden" id="packedNote"></p>
+        <div class="today-box is-hidden" id="today-money">
+          <div class="today-state is-hidden" id="todayState">
+            <p class="form-note" id="todayText"></p>
+            <button type="button" class="sheet-btn" id="todayUsual">Use my usual budget</button>
+          </div>
+          <form id="todayForm" novalidate>
+            <label for="todayAmt">Today I only have P</label>
+            <input class="auth-input tabular" id="todayAmt" type="number" min="0" max="1000" step="1" inputmode="numeric">
+            <span class="today-for">for</span>
+            <span class="today-slots" id="todaySlots" role="group" aria-label="Meals to cover"></span>
+            <button type="submit" class="sheet-btn" id="todayBtn">Refit today</button>
+          </form>
+          <p class="form-note" id="todayMsg" role="status"></p>
+        </div>
         <div class="rebuild-row">
           <p class="form-note" id="rebuildNote" role="status"></p>
           <button type="button" class="sheet-btn" id="rebuildBtn">Rebuild the rest</button>
@@ -133,6 +147,7 @@
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
     </button>
   </div>
+  <div class="dish-actions swap-out" id="swapOut"></div>
   <div class="sheet-list" id="swapList"></div>
   <p class="sheet-note" id="swapNote">Suggestions are ranked by how much they improve the day.</p>
   <p class="sheet-note" id="swapAlNote"></p>
@@ -159,7 +174,8 @@
 <script>
 /* The week is built and saved on the server (Services/PlannerEngine.cs holds
    the rules that used to be here): GET /api/planner/current, POST generate,
-   swap, breakfast, keep and hide. This script draws what comes back, for this
+   swap, breakfast, keep, hide, today (less money today) and unavailable
+   (a dish was sold out). This script draws what comes back, for this
    week or next week. This week is also kept
    in localStorage "nutritipid-week" for pages that are still client-side. */
 (function () {
@@ -173,6 +189,8 @@
   /* false = this week, true = next week */
   var next = false;
   var hiddenDishes = [];
+  /* per day, null on the usual budget */
+  var dayBudgets = [];
   try {
     var pf = JSON.parse(localStorage.getItem(PREFS_KEY) || "null");
     if (pf && pf.extraRice === true) extraRice = true;
@@ -296,6 +314,7 @@
     extraRice = data.extraRice;
     extraBox.checked = extraRice;
     hiddenDishes = data.hidden || [];
+    dayBudgets = data.dayBudgets || [];
     setTitle();
     renderHidden();
     /* the assistant and the other pages always read this week */
@@ -486,9 +505,10 @@
       mealsEl.appendChild(div);
     });
     var t = totals(rows);
-    totalEl.textContent = "P" + t.price + " of P" + budget;
-    if (t.price > budget) {
-      overEl.textContent = "P" + (t.price - budget) + " over";
+    var limit = typeof dayBudgets[i] === "number" ? dayBudgets[i] : budget;
+    totalEl.textContent = "P" + t.price + " of P" + limit;
+    if (t.price > limit) {
+      overEl.textContent = "P" + (t.price - limit) + " over";
       overEl.classList.remove("is-hidden");
     } else {
       overEl.classList.add("is-hidden");
@@ -501,6 +521,7 @@
     if (active && active.scrollIntoView) active.scrollIntoView({ inline: "center", block: "nearest" });
     renderNutri(i, t);
     renderPackedNote();
+    renderToday();
   }
   function renderPackedNote() {
     var n = document.getElementById("packedNote");
@@ -520,6 +541,91 @@
       var kb = back && back.querySelector(".keep-btn");
       if (kb) kb.focus();
     });
+  }
+
+  /* Today only: less money than usual. The pesos cover the ticked meals. */
+  var todayBox = document.getElementById("today-money");
+  var todayForm = document.getElementById("todayForm");
+  var todayAmt = document.getElementById("todayAmt");
+  var todaySlots = document.getElementById("todaySlots");
+  var todayMsg = document.getElementById("todayMsg");
+  function isToday() { return !next && cur === TODAY; }
+  function renderToday() {
+    var rows = week[TODAY] || [];
+    var open = isToday() ? rows.filter(function (r, i) { return r.open && (i > 0 || !r.packed); }) : [];
+    todayBox.classList.toggle("is-hidden", !isToday() || !open.length);
+    if (!open.length) return;
+    var own = dayBudgets[TODAY];
+    document.getElementById("todayState").classList.toggle("is-hidden", typeof own !== "number");
+    document.getElementById("todayText").textContent = "Today is on P" + own + " instead of P" + budget + ".";
+    /* meals whose time has passed start unticked (Philippine time) */
+    var hour = new Date(Date.now() + 8 * 3600 * 1000).getUTCHours();
+    var ends = [10, 14, 24, 24];
+    clear(todaySlots);
+    ["Breakfast", "Lunch", "Dinner", "Snacks"].forEach(function (name, s) {
+      var has = rows.some(function (r, i) { return Math.min(i, 3) === s && r.open && (i > 0 || !r.packed); });
+      if (!has) return;
+      var lab = el("label", "today-slot");
+      var box = document.createElement("input");
+      box.type = "checkbox";
+      box.value = String(s);
+      box.checked = hour < ends[s];
+      lab.appendChild(box);
+      lab.appendChild(document.createTextNode(name));
+      todaySlots.appendChild(lab);
+    });
+  }
+  function setToday(amount, slots) {
+    if (busy) return;
+    busy = true;
+    todayMsg.textContent = "Refitting today...";
+    api("POST", "/api/planner/today", choices({ amount: amount, slots: slots })).then(function (res) {
+      busy = false;
+      if (!res.ok) { todayMsg.textContent = res.message || GENERIC; return; }
+      apply(res.data);
+      renderDay(TODAY);
+      renderWeek();
+      var packed = week[TODAY].some(function (r, i) { return i > 0 && r.packed && !r.confirmed; });
+      todayMsg.textContent = amount === null ? "Back on your usual budget."
+        : packed ? "Refitted. P" + amount + " does not cover every meal, so one or more are from home."
+        : "Refitted. The other days did not change.";
+      todayAmt.value = "";
+    });
+  }
+  todayForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = todayAmt.value.trim() === "" ? NaN : Number(todayAmt.value);
+    if (!(v >= 0) || v > 1000 || Math.floor(v) !== v) {
+      todayMsg.textContent = "Use whole pesos from 0 to 1000.";
+      todayAmt.focus();
+      return;
+    }
+    var slots = Array.prototype.filter.call(todaySlots.querySelectorAll("input"), function (b) { return b.checked; })
+      .map(function (b) { return Number(b.value); });
+    if (!slots.length) { todayMsg.textContent = "Pick at least one meal."; return; }
+    setToday(v, slots);
+  });
+  document.getElementById("todayUsual").addEventListener("click", function () { setToday(null, null); });
+
+  /* A dish of today that was sold out: another one for today, and a note to the admin. */
+  function notAvailable(foodId) {
+    if (busy) return;
+    busy = true;
+    rebuildNote.textContent = "Finding another dish...";
+    api("POST", "/api/planner/unavailable", choices({ foodId: foodId })).then(function (res) {
+      busy = false;
+      rebuildNote.textContent = res.message || GENERIC;
+      if (!res.ok) return;
+      apply(res.data);
+      renderDay(TODAY);
+      renderWeek();
+    });
+  }
+  function soldOutButton(foodId, done) {
+    var b = el("button", "sheet-btn", "Not available today");
+    b.type = "button";
+    b.addEventListener("click", function () { done(); notAvailable(foodId); });
+    return b;
   }
 
   /* Rebuild: every meal still to come that is not kept or eaten. */
@@ -790,6 +896,10 @@
       planBody.classList.remove("is-hidden");
       renderDay(cur);
       renderWeek();
+      if (window.location.hash === "#today-money" && !todayBox.classList.contains("is-hidden")) {
+        todayBox.scrollIntoView({ block: "center" });
+        todayAmt.focus({ preventScroll: true });
+      }
     });
   }
   if (reduced) {
@@ -886,6 +996,9 @@
       sw.addEventListener("click", function () { var f = dishFocus; closeDish(false); openSwap(slot, f); });
       dishActions.appendChild(sw);
     }
+    if (!cand && slot >= 0 && isToday() && week[cur][slot] && week[cur][slot].open && week[cur][slot].dish === m && m.foodId) {
+      dishActions.appendChild(soldOutButton(m.foodId, function () { dishFocus = null; closeDish(false); }));
+    }
     if (m.foodId) {
       var no = el("button", "sheet-btn", "Do not suggest this again");
       no.type = "button";
@@ -936,6 +1049,9 @@
     swapTitle.textContent = "Swap " + DAYS[cur] + " " + row0.slot.toLowerCase();
     swapOrig.textContent = row0.dish.name + " · P" + row0.dish.price + " · " + fmt(row0.dish.kcal) + " kcal · " + fmt1(row0.dish.protein) + " g protein";
     swapList.innerHTML = "";
+    var out = document.getElementById("swapOut");
+    clear(out);
+    if (isToday() && row0.open) out.appendChild(soldOutButton(row0.dish.foodId, function () { closeSwap(false); }));
     swapNote.textContent = "Reading board prices...";
     document.getElementById("swapAlNote").textContent = window.NutriTipidAllergenNote || "";
     var seq = ++swapSeq;

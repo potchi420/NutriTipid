@@ -88,6 +88,22 @@ public class PlannerController : Controller
         return req == null ? Task.FromResult(Failed()) : RunAsync(id => _planner.HideAsync(id, req));
     }
 
+    /// <summary>"I only have this much today", or back to the usual budget.</summary>
+    [HttpPost("api/planner/today")]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> Today([FromBody] TodayBudgetRequest? req)
+    {
+        return req == null ? Task.FromResult(Failed()) : RunAsync(id => _planner.SetTodayBudgetAsync(id, req));
+    }
+
+    /// <summary>A dish of today that was not available: replaced for today and reported to the admin.</summary>
+    [HttpPost("api/planner/unavailable")]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> Unavailable([FromBody] UnavailableRequest? req)
+    {
+        return req == null ? Task.FromResult(Failed()) : RunAsync(id => _planner.ReportUnavailableAsync(id, req));
+    }
+
     private IActionResult Failed()
     {
         return Json(ApiResult.Fail(FoodBoardService.GenericMessage));

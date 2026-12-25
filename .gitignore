@@ -11,3 +11,9 @@ NutriTipid-Handoff.md
 # .NET build output
 bin/
 obj/
+
+# Test output and local check scripts (not part of the app)
+TestResults/
+*.trx
+NutriTipid.Web/tools/verify_*.py
+NutriTipid.Web/tools/apply_*.py
