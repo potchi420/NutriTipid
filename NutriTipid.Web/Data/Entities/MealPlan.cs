@@ -16,6 +16,8 @@ public class MealPlan
     [MaxLength(20)]
     public string Status { get; set; } = "Active";
     public DateTime CreatedAt { get; set; }
+    /// <summary>Built with up to 3 cups of rice per meal.</summary>
+    public bool ExtraRice { get; set; }
 
     public AppUser User { get; set; } = null!;
     public ICollection<MealPlanDetail> Details { get; set; } = new List<MealPlanDetail>();

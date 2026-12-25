@@ -16,6 +16,16 @@ public class WeekDto
     public int SwapsUsed { get; set; }
     public WeekMessagesDto Messages { get; set; } = new();
     public BoostDto? Boost { get; set; }
+    /// <summary>True for next week's plan.</summary>
+    public bool Next { get; set; }
+    /// <summary>The dishes the student hid.</summary>
+    public List<HiddenDto> Hidden { get; set; } = new();
+}
+
+public class HiddenDto
+{
+    public int FoodId { get; set; }
+    public string Name { get; set; } = string.Empty;
 }
 
 public class RefsDto
@@ -42,6 +52,12 @@ public class RowDto
     public string Slot { get; set; } = string.Empty;
     public bool Packed { get; set; }
     public bool Swapped { get; set; }
+    /// <summary>Stays when the week is rebuilt.</summary>
+    public bool Kept { get; set; }
+    /// <summary>Marked as eaten.</summary>
+    public bool Confirmed { get; set; }
+    /// <summary>Still to come and not eaten: a rebuild may change it.</summary>
+    public bool Open { get; set; }
     public MealDto Dish { get; set; } = new();
 }
 
@@ -69,6 +85,8 @@ public class MealDto
     public bool Packed { get; set; }
     public bool Empty { get; set; }
     public bool Assumed { get; set; }
+    /// <summary>Canteen, Carinderia or Both, null when not recorded.</summary>
+    public string? SoldAt { get; set; }
 }
 
 public class BaseDto
@@ -158,12 +176,29 @@ public class PlannerRequest
 {
     public bool ExtraRice { get; set; }
     public bool Hold { get; set; }
+    /// <summary>The request is about next week's plan.</summary>
+    public bool Next { get; set; }
 }
 
 public class GenerateRequest : PlannerRequest
 {
     /// <summary>Optional, seven flags: keeps the breakfast choices when the week is rebuilt (extra rice toggle).</summary>
     public bool[]? FromHome { get; set; }
+    /// <summary>The "Rebuild" button: avoid the dishes being replaced.</summary>
+    public bool Fresh { get; set; }
+}
+
+public class KeepRequest : PlannerRequest
+{
+    public int Day { get; set; }
+    public int Slot { get; set; }
+    public bool Keep { get; set; }
+}
+
+public class HideRequest : PlannerRequest
+{
+    public int FoodId { get; set; }
+    public bool Hide { get; set; }
 }
 
 public class SwapRequest : PlannerRequest

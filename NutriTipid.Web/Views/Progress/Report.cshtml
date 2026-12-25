@@ -1,0 +1,171 @@
+﻿@using System.Globalization
+@using NutriTipid.Web.Services
+@model NutriTipid.Web.Models.WeekReport
+@{
+    var clinic = Model.Viewer != null;
+    var span = ReportService.Span(Model.Monday);
+    ViewData["Title"] = "Weekly report - NutriTipid";
+    ViewData["Description"] = "One week of meals, spending, nutrition and weight on a page to print.";
+    ViewData["Nav"] = clinic ? "/clinic" : "/progress";
+    ViewData["BodyApp"] = clinic ? "true" : null;
+    var s = Model.Stats;
+    var r = Model.Targets.Refs;
+    var none = "\u2014";
+    string N(double v) => Math.Round(v, MidpointRounding.AwayFromZero).ToString("#,0", CultureInfo.InvariantCulture);
+    string Kg(double v) => v.ToString("0.0", CultureInfo.InvariantCulture) + " kg";
+    string Peso(double v) => "P" + v.ToString("#,0.##", CultureInfo.InvariantCulture);
+    string Pct(int? v) => v == null ? none : v + "%";
+    string Day(DateOnly d) => d.ToString("MMM d", CultureInfo.InvariantCulture);
+    string Link(DateOnly m) => (clinic ? "/clinic/report?p=" + Model.StudentId + "&week=" : "/report?week=") + m.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    var last = Model.WeighIns.LastOrDefault() ?? Model.Before;
+    var first = Model.Before ?? Model.WeighIns.FirstOrDefault();
+    var change = first != null && last != null && first != last ? Math.Round(last.Kg - first.Kg, 1) : (double?)null;
+    var goal = Model.Goal == "Lose" ? "Lose weight" : Model.Goal == "Gain" ? "Gain weight" : "Maintain weight";
+    var figures = new List<(string Label, string Value, string Target)>
+    {
+        ("Planned meals eaten", s.Meals.Pct == null ? none : s.Meals.Confirmed + " of " + s.Meals.Planned, s.Meals.Pct == null ? "" : s.Meals.Pct + "%"),
+        ("Days logged", s.LoggedDays + " of 7", ""),
+        ("Average spend a day", s.AvgSpend == null ? none : Peso(s.AvgSpend.Value), "Budget " + Peso(Model.Targets.Budget)),
+        ("Days within budget", s.LoggedDays == 0 ? none : s.WithinBudget + " of " + s.LoggedDays, ""),
+        ("Average calories a day", s.AvgKcal == null ? none : N(s.AvgKcal.Value) + " kcal", "Target " + N(Model.Targets.Kcal) + " kcal"),
+        ("Average protein a day", s.AvgProtein == null ? none : s.AvgProtein + " g", r == null ? "" : "Target " + N(r.Protein) + " g"),
+        ("Vitamin A", Pct(s.VitAPct), "of the daily PDRI"),
+        ("Vitamin C", Pct(s.VitCPct), "of the daily PDRI"),
+        ("Iron", Pct(s.IronPct), "of the daily PDRI"),
+        ("FNRI score", s.Fnri == null ? none : s.Fnri.ToString()!, "out of 100"),
+    };
+}
+@section Styles {
+<link rel="stylesheet" href="~/assets/css/auth.css">
+<link rel="stylesheet" href="~/assets/css/report.css">
+}
+@await Html.PartialAsync(clinic ? "_ClinicHeader" : "_AppHeader")
+
+<main class="report-wrap">
+  <a class="back-link" href="@(clinic ? "/clinic/patient?p=" + Model.StudentId : "/progress")">&larr; @(clinic ? "Back to patient" : "Back to progress")</a>
+  <div class="report-top">
+    <div>
+      <h1>Weekly report</h1>
+      <p class="auth-sub">@Model.Student, @span</p>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" id="printBtn">Print or save as PDF</button>
+  </div>
+  <nav class="report-weeks tabular" aria-label="Week">
+    @foreach (var m in Model.Weeks)
+    {
+      <a href="@Link(m)" aria-current="@(m == Model.Monday ? "page" : null)">@(m == Model.Weeks[^1] ? "This week" : Day(m))</a>
+    }
+  </nav>
+
+  <section aria-labelledby="figTitle">
+    <h2 id="figTitle">The week in figures</h2>
+    @if (s.LoggedDays == 0)
+    {
+      <p>Nothing was marked as eaten or added this week, so there is nothing to average.</p>
+    }
+    <table class="report-figs tabular">
+      <tbody>
+        @foreach (var f in figures)
+        {
+          <tr><th scope="row">@f.Label</th><td>@f.Value</td><td>@f.Target</td></tr>
+        }
+      </tbody>
+    </table>
+    <p class="report-small">Averages are over logged days. Only meals marked as eaten and added food are counted. Targets are the current ones.@(s.Missing ? " " + StatsRules.MissingNote : "")</p>
+  </section>
+
+  <section aria-labelledby="dayTitle">
+    <h2 id="dayTitle">Day by day</h2>
+    <div class="report-scroll">
+      <table class="report-days tabular">
+        <thead>
+          <tr><th scope="col">Day</th><th scope="col">Eaten</th><th scope="col">Spent</th><th scope="col">Calories</th><th scope="col">Protein</th><th scope="col">Sodium</th></tr>
+        </thead>
+        <tbody>
+          @foreach (var d in Model.Days)
+          {
+            <tr>
+              <th scope="row">@d.Date.ToString("ddd d", CultureInfo.InvariantCulture)</th>
+              @if (d.Stats.Logged)
+              {
+                <td>@string.Join(", ", d.Eaten)</td>
+                <td>@Peso(d.Stats.Spent)</td>
+                <td>@N(d.Stats.Kcal)</td>
+                <td>@N(d.Stats.Protein) g</td>
+                <td>@N(d.Stats.Sodium) mg</td>
+              }
+              else
+              {
+                <td class="muted">@(d.Future ? "Not yet" : "Nothing logged")</td>
+                <td>@none</td><td>@none</td><td>@none</td><td>@none</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (r != null)
+    {
+      <p class="report-small">Daily sodium limit: @N(r.SodiumLimit) mg.</p>
+    }
+  </section>
+
+  <section aria-labelledby="wtTitle">
+    <h2 id="wtTitle">Weight</h2>
+    <table class="report-figs tabular">
+      <tbody>
+        <tr><th scope="row">Goal</th><td>@goal</td><td>@(Model.TargetKg == null ? "" : "Target " + Kg(Model.TargetKg.Value))</td></tr>
+        @if (Model.Before != null)
+        {
+          <tr><th scope="row">Before this week</th><td>@Kg(Model.Before.Kg)</td><td>@Day(Model.Before.Date)</td></tr>
+        }
+        @foreach (var w in Model.WeighIns)
+        {
+          <tr><th scope="row">Weigh-in</th><td>@Kg(w.Kg)</td><td>@Day(w.Date)</td></tr>
+        }
+        @if (change != null)
+        {
+          <tr><th scope="row">Change</th><td>@(change > 0 ? "+" : "")@Kg(change.Value)</td><td></td></tr>
+        }
+      </tbody>
+    </table>
+    @if (Model.WeighIns.Count == 0)
+    {
+      <p class="report-small">No weigh-in this week.</p>
+    }
+  </section>
+
+  <section aria-labelledby="swTitle">
+    <h2 id="swTitle">Swaps</h2>
+    <p>@Model.SwapLine.Replace(" this week", "")</p>
+    @if (Model.Swaps.Count > 0)
+    {
+      <table class="report-figs tabular">
+        <tbody>
+          @foreach (var w in Model.Swaps)
+          {
+            <tr><th scope="row">@w.From</th><td>@w.To</td><td>@(w.CostDiff < 0 ? Peso(-w.CostDiff) + " saved" : w.CostDiff > 0 ? Peso(w.CostDiff) + " more" : "Same price")</td></tr>
+          }
+        </tbody>
+      </table>
+    }
+  </section>
+
+  <footer class="report-foot">
+    @if (Model.Referral.Length > 0)
+    {
+      <p>@Model.Referral</p>
+    }
+    <p>Planning aid, not medical advice. Made @Model.Made.ToString("MMM d, yyyy", CultureInfo.InvariantCulture) with NutriTipid.@(clinic ? " Opened by " + Model.Viewer + ", written to the access log." : "")</p>
+  </footer>
+</main>
+@if (!clinic)
+{
+  @await Html.PartialAsync("_AppTabBar")
+}
+@section Scripts {
+<script>
+document.getElementById("printBtn").addEventListener("click", function () { window.print(); });
+</script>
+<script src="~/assets/js/theme.js"></script>
+}

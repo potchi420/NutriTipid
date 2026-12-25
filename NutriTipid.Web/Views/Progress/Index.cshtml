@@ -155,7 +155,10 @@
     </section>
 
     <section class="panel sum-panel" aria-label="This week summary">
-      <h2>This Week Summary</h2>
+      <div class="sum-top">
+        <h2>This Week Summary</h2>
+        <a href="/report" class="text-link">Open the weekly report</a>
+      </div>
       <p class="sum-meta tabular" id="swapLine"></p>
       <div class="sum-scroll">
         <div class="sum-head" aria-hidden="true">
@@ -767,6 +770,14 @@
     if (!data || !Array.isArray(data.entries)) return;
     weightData = { targetKg: data.targetKg || null, entries: data.entries };
     saveWeight(weightData);
+    /* a weigh-in moves the profile's weight and can end a cut or a gain */
+    var p = readProfile();
+    if (p && data.goal && (p.goal !== data.goal || p.weight !== data.weightKg)) {
+      if (p.goal !== data.goal) { try { localStorage.removeItem("nutritipid-week"); } catch (e) {} }
+      p.goal = data.goal;
+      p.weight = data.weightKg;
+      try { localStorage.setItem("nutritipid-profile", JSON.stringify(p)); } catch (e) {}
+    }
   }
 
   var holdPending = false;
@@ -1109,6 +1120,7 @@
       renderWeight();
       renderWeightSummary();
       refreshForm();
+      loadStats(); /* the calorie target can have changed */
       msg.classList.remove("is-error");
       msg.classList.add("is-ok");
       msg.textContent = res.message;

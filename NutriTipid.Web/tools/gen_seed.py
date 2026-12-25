@@ -15,6 +15,8 @@ DEFAULT_CSV = os.path.join(REPO, "..", "capstonea", "solver", "philfct_research"
 FOODS_JS = os.path.join(REPO, "assets", "js", "foods.js")
 OUT = os.path.join(WEB, "Data", "Seed", "FoodSeed.cs")
 
+# Named in the campus canteen interview. Every other dish is recorded on the admin board.
+SOLD_AT = {"Pork sisig": "Canteen"}
 CATEGORY_IDS = {"rice": 1, "egg": 2, "veggie": 3, "ulam": 4, "seafood": 5, "snack": 6}
 ALLERGY_IDS = {"Shellfish": 1, "Fish": 2, "Egg": 3, "Milk": 4, "Peanut": 5, "Wheat": 6, "Soy": 7}
 # data method -> (FoodSource id, DataMethod text); ids match LookupSeed.FoodSources
@@ -126,6 +128,8 @@ def main():
             "SourceRefs = " + (cs_str(refs[:2000]) if refs else "null"),
             "Notes = " + (cs_str(note[:300]) if note else "null"),
         ]
+        if name in SOLD_AT:
+            parts.append("SoldAt = " + cs_str(SOLD_AT[name]))
         L.append("        new() { " + ", ".join(parts) + " },")
     L.append("    };")
     L.append("")

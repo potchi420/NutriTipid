@@ -12,6 +12,35 @@
     return null;
   }
 
+  /* the health rule (see NutritionService.HealthGoal). diabetes: no cut and
+     no surplus. anemia: no cut, and a surplus only when underweight.
+     underweight (BMI under 18.5): always gain
+   */
+  function hasCondition(p, name) {
+    return (Array.isArray(p.conditions) ? p.conditions : []).some(function (c) {
+      return String(c).trim().toLowerCase() === name;
+    });
+  }
+  function underweight(p) {
+    var w = Number(p.weight);
+    var h = Number(p.height);
+    return w > 0 && h > 0 && w / Math.pow(h / 100, 2) < 18.5;
+  }
+  function healthGoal(src, goal) {
+    var p = src || readProfile() || {};
+    if (hasCondition(p, "diabetes")) return "hold";
+    if (underweight(p)) return "gain";
+    if (hasCondition(p, "anemia")) return "hold";
+    return goal;
+  }
+  /* the condition that keeps the calories at maintenance, "" for none */
+  function healthHold(src) {
+    var p = src || readProfile();
+    if (!p) return "";
+    if (hasCondition(p, "diabetes")) return "Diabetes";
+    return hasCondition(p, "anemia") && !underweight(p) ? "Anemia" : "";
+  }
+
   /* mifflin-st jeor BMR x activity, then a goal step in the locked 300-500
      band (lose -300, hold 0, gain +300), rounded to 50, clamped 1200-2500.
      no profile saved = 1,500, every sample page's math is built on that
@@ -29,6 +58,7 @@
     /* goal stays authoritative, targetKg only fills in when it is missing */
     var goal = p.goal;
     if (!goal && Number(p.targetKg) > 0) goal = goalFromTarget(w, Number(p.targetKg));
+    goal = healthGoal(p, goal);
     var bmr = 10 * w + 6.25 * h - 5 * a + (sex === "M" ? 5 : sex === "F" ? -161 : -78);
     var tdee = bmr * (parseFloat(p.activity) || 1.2);
     var target = goal === "gain" ? tdee + 300 : goal === "hold" ? tdee : tdee - 300;
@@ -289,6 +319,8 @@
   }
 
   window.NutriTipid = {
+    healthGoal: healthGoal,
+    healthHold: healthHold,
     referral: referral,
     referralText: referralText,
     joinReasons: joinReasons,

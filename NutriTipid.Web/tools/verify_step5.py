@@ -133,8 +133,8 @@ amdr = reads_of(r'\["(protein|carb|fat)", "')
 need_fields("amdr", classes["AmdrDto"], amdr)
 
 # request bodies
-sent = {"extraRice", "hold"}
-if "{ extraRice: extraRice, hold: holdSwitch }" not in script:
+sent = {"extraRice", "hold", "next"}
+if "{ extraRice: extraRice, hold: holdSwitch, next: next }" not in script:
     err("choices() changed, update this check")
 for url, cls in (("breakfast", "BreakfastRequest"), ("swap", "SwapRequest")):
     m = re.search(r'api\("POST", "/api/planner/%s", choices\(\{(.*?)\}\)\)' % url, script)

@@ -381,6 +381,19 @@ public class ProgressService
 
     public static string JumpMessage(double jump) => "That is " + Fixed1(jump) + "kg from your last weigh-in.";
 
+    /// <summary>What a weigh-in changed, for the message under the form.</summary>
+    public static string TargetMessage(string goal, string? oldGoal, int kcal, double targetKg)
+    {
+        var target = kcal.ToString("#,0", CultureInfo.InvariantCulture) + " kcal a day";
+        var plan = " The rest of your plan follows it.";
+        if (goal == oldGoal) return "Your calorie target is now " + target + "." + plan;
+        var t = Fixed1(targetKg) + "kg";
+        var what = goal == "hold" ? "You reached your " + t + " target, so your plan now keeps you there: "
+            : goal == "gain" ? "You are below the weight to keep, so your plan now adds calories: "
+            : "You are above your " + t + " target, so your plan now cuts calories: ";
+        return what + target + "." + plan;
+    }
+
     public static string SavedMessage(bool updating, DateOnly date)
     {
         return (updating ? "Entry updated for " : "Entry saved for ") + FmtDate(date) + ".";

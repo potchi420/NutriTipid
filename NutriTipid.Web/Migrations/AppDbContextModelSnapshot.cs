@@ -5498,6 +5498,9 @@ namespace NutriTipid.Web.Migrations
                     b.Property<int>("MealTypeId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("PlanSlot")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("Servings")
                         .HasPrecision(6, 2)
                         .HasColumnType("numeric(6,2)");
@@ -5512,6 +5515,10 @@ namespace NutriTipid.Web.Migrations
                     b.HasIndex("MealTypeId");
 
                     b.HasIndex("UserId", "LogDate");
+
+                    b.HasIndex("UserId", "LogDate", "PlanSlot", "FoodId")
+                        .IsUnique()
+                        .HasFilter("\"PlanSlot\" IS NOT NULL");
 
                     b.ToTable("IntakeLog", null, t =>
                         {

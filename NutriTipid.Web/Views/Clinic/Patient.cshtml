@@ -22,6 +22,7 @@
       <span class="share-pill is-hidden" id="patBmi"></span>
     </div>
     <span class="ro-text" style="margin-left:auto; align-self:center">Read-only access</span>
+    <a class="text-link" id="patReport" style="align-self:center" href="/clinic">Weekly report</a>
   </div>
 
   <div class="stat-grid is-hidden" id="patStats">
@@ -126,6 +127,7 @@
   document.getElementById("patAvatar").textContent = p.initials;
   document.getElementById("patAvatar").style.background = p.color;
   document.getElementById("patName").textContent = p.name;
+  document.getElementById("patReport").href = "/clinic/report?p=" + p.id;
   document.getElementById("patMeta").textContent = p.email + " \u00B7 Student \u00B7 Sharing consented";
   document.getElementById("stBudget").textContent = "P" + p.budget;
   document.getElementById("stBudgetCap").textContent = "of P" + (p.budget * 7) + " for the whole week";

@@ -20,9 +20,11 @@ public class ClinicService
 
     private readonly AppDbContext _db;
     private readonly StatsService _stats;
+    private readonly ReportService _reports;
 
-    public ClinicService(AppDbContext db, StatsService stats)
+    public ClinicService(AppDbContext db, StatsService stats, ReportService reports)
     {
+        _reports = reports;
         _db = db;
         _stats = stats;
     }
@@ -146,6 +148,23 @@ public class ClinicService
             Viewer = NameOf(viewer),
         };
         return (report, null, false);
+    }
+
+    /// <summary>The printable weekly report of a consenting student, null for anyone else. Written to AccessLog first.</summary>
+    public async Task<WeekReport?> WeekReportAsync(int studentId, string? week, AppUser viewer)
+    {
+        if (!await Consented().AnyAsync(p => p.UserId == studentId)) return null;
+        _db.AccessLogs.Add(new AccessLog
+        {
+            ViewerId = viewer.Id,
+            ViewedUserId = studentId,
+            Action = ClinicRules.ReportAction,
+            AccessedAt = DateTime.UtcNow,
+        });
+        await _db.SaveChangesAsync();
+        var report = await _reports.BuildAsync(studentId, week);
+        if (report != null) report.Viewer = NameOf(viewer);
+        return report;
     }
 
     /// <summary>Newest first, only entries about students who still share.</summary>

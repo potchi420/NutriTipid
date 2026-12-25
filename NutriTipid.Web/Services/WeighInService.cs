@@ -6,8 +6,10 @@ using NutriTipid.Web.Models;
 namespace NutriTipid.Web.Services;
 
 /// <summary>
-/// Weigh-ins in ProgressLog (one row per user per day) and the "switch to hold" goal change. The rules and sentences
-/// are in ProgressService. Every method works only on the signed-in student's rows.
+/// Weigh-ins in ProgressLog (one row per user per day) and the "switch to hold" goal change. A weigh-in is also the
+/// profile's current weight: it moves the calorie target, and ends a cut or a gain when the target weight is reached.
+/// When the goal or the calorie target changes, the active plans are archived and the planner rebuilds the meals still
+/// to come. The rules and sentences are in ProgressService and NutritionService. Every method works only on the signed-in student's rows.
 /// </summary>
 public class WeighInService
 {
@@ -36,6 +38,8 @@ public class WeighInService
         {
             Today = IntakeRules.Iso(today),
             TargetKg = profile?.TargetKg == null ? null : (double)profile.TargetKg.Value,
+            Goal = input?.Goal,
+            WeightKg = input?.Weight,
             Entries = rows.Select(r => new WeighInDto
             {
                 Date = IntakeRules.Iso(r.Date),
@@ -68,9 +72,17 @@ public class WeighInService
         var rows = await RowsAsync(userId);
         var today = IntakeRules.Today();
         var jump = ProgressService.Jump(rows, today, kg);
+        var message = ProgressService.JumpMessage(jump);
+        if (rows.Count == (ProgressService.IsUpdate(rows, today) ? 1 : 0))
+        {
+            // no earlier weigh-in to compare with: the profile's weight is the last one known
+            var known = (await ProfileAsync(userId))?.WeightKg;
+            if (known != null) jump = ProgressService.Round1(Math.Abs(kg - (double)known.Value));
+            message = "That is " + ProgressService.Fixed1(jump) + "kg from the weight in your profile.";
+        }
         if (jump > 2 && !req.Confirmed)
         {
-            var refused = ApiResult.Fail(ProgressService.JumpMessage(jump), "confirm");
+            var refused = ApiResult.Fail(message, "confirm");
             refused.Data = await GetAsync(userId);
             return refused;
         }
@@ -84,6 +96,7 @@ public class WeighInService
             _db.ProgressLogs.Add(row);
         }
         row.WeightKg = (decimal)kg;
+        var change = await ApplyWeightAsync(userId, kg);
 
         try
         {
@@ -93,7 +106,39 @@ public class WeighInService
         {
             return ApiResult.Fail(FoodBoardService.GenericMessage);
         }
-        return ApiResult.Success(ProgressService.SavedMessage(updating, date), await GetAsync(userId));
+        return ApiResult.Success((ProgressService.SavedMessage(updating, date) + " " + change).Trim(), await GetAsync(userId));
+    }
+
+    /// <summary>
+    /// The new weight on the profile, with the goal and calorie target it leads to (not saved yet). Answers with a
+    /// sentence when the goal or the target changed, else an empty text.
+    /// </summary>
+    private async Task<string> ApplyWeightAsync(int userId, double kg)
+    {
+        var profile = await _db.UserProfiles
+            .Include(p => p.ActivityLevel)
+            .Include(p => p.HealthConditions).ThenInclude(c => c.Condition)
+            .FirstOrDefaultAsync(p => p.UserId == userId);
+        if (profile == null) return string.Empty;
+
+        profile.WeightKg = (decimal)kg;
+        var input = Input(profile)!;
+        var goal = _nutrition.NextGoal(input);
+        var target = _nutrition.KcalTarget(input with { Goal = goal });
+        var oldGoal = input.Goal;
+        var oldTarget = profile.CalorieTarget;
+        if (goal == oldGoal && target == oldTarget) return string.Empty;
+
+        profile.CalorieGoal = ProfileMapper.GoalToDb(goal);
+        profile.CalorieTarget = target;
+        await ArchivePlansAsync(userId);
+        return ProgressService.TargetMessage(goal, oldGoal, target, input.TargetKg);
+    }
+
+    private async Task ArchivePlansAsync(int userId)
+    {
+        var active = await _db.MealPlans.Where(p => p.UserId == userId && p.Status == ActiveStatus).ToListAsync();
+        foreach (var plan in active) plan.Status = ArchivedStatus;
     }
 
     /// <summary>Goal to hold: CalorieGoal Maintain, a new CalorieTarget, and the active plan archived.</summary>
@@ -101,6 +146,7 @@ public class WeighInService
     {
         var profile = await _db.UserProfiles
             .Include(p => p.ActivityLevel)
+            .Include(p => p.HealthConditions).ThenInclude(c => c.Condition)
             .FirstOrDefaultAsync(p => p.UserId == userId);
         if (profile == null) return ApiResult.Fail(NoProfileMessage);
 
@@ -108,11 +154,7 @@ public class WeighInService
         profile.CalorieGoal = ProfileMapper.GoalToDb("hold");
         profile.CalorieTarget = _nutrition.KcalTarget(input);
 
-        var active = await _db.MealPlans.Where(p => p.UserId == userId && p.Status == ActiveStatus).ToListAsync();
-        foreach (var plan in active)
-        {
-            plan.Status = ArchivedStatus;
-        }
+        await ArchivePlansAsync(userId);
 
         try
         {
@@ -139,6 +181,7 @@ public class WeighInService
     {
         return await _db.UserProfiles.AsNoTracking()
             .Include(p => p.ActivityLevel)
+            .Include(p => p.HealthConditions).ThenInclude(c => c.Condition)
             .FirstOrDefaultAsync(p => p.UserId == userId);
     }
 
@@ -152,6 +195,7 @@ public class WeighInService
             Height: (double)p.HeightCm,
             Activity: ProfileMapper.FactorText(p.ActivityLevel.Factor),
             Goal: ProfileMapper.GoalFromDb(p.CalorieGoal),
-            TargetKg: p.TargetKg == null ? double.NaN : (double)p.TargetKg.Value);
+            TargetKg: p.TargetKg == null ? double.NaN : (double)p.TargetKg.Value,
+            Conditions: p.HealthConditions.Select(c => c.Condition.Name).ToList());
     }
 }

@@ -297,6 +297,33 @@
   function setTarget(v) {
     tKg = weightUnit.value === "lb" ? v * LB : v;
   }
+  /* a condition can fix the goal: the field shows today's weight and is off until the condition is unticked */
+  var targetBtns = [document.getElementById("targetDown"), document.getElementById("targetUp")];
+  var heldBy = "";
+  var freeKg = NaN;
+  function healthNow() {
+    return { conditions: chipsIn("conRow"), weight: kgNow(), height: cmNow() };
+  }
+  function syncHold() {
+    var h = bodyOk() ? NutriTipid.healthHold(healthNow()) : "";
+    if (h) {
+      if (!heldBy) freeKg = touched ? tKg : NaN;
+      tKg = round1(kgNow());
+      showTarget();
+    } else if (heldBy) {
+      var r = NutriTipid.healthyRange(cmNow());
+      touched = freeKg >= r.minKg && freeKg <= r.maxKg;
+      tKg = freeKg;
+      syncTarget();
+      showTarget();
+    }
+    heldBy = h;
+    tgt.disabled = !!h;
+    targetBtns.forEach(function (b) { b.disabled = !!h; });
+  }
+  function goalNow(kg, tk) {
+    return NutriTipid.healthGoal(healthNow(), NutriTipid.goalFromTarget(kg, tk));
+  }
   function syncTarget() {
     if (!touched && bodyOk()) {
       tKg = NutriTipid.suggestTarget(kgNow(), cmNow());
@@ -330,8 +357,9 @@
     var src = {
       age: Number(age.value), sex: sex.value, weight: kg, height: cmNow(),
       activity: activity.value,
-      goal: isNaN(tKg) ? "hold" : NutriTipid.goalFromTarget(kg, tk),
-      targetKg: isNaN(tKg) ? undefined : tk
+      goal: isNaN(tKg) ? "hold" : goalNow(kg, tk),
+      targetKg: isNaN(tKg) ? undefined : tk,
+      conditions: chipsIn("conRow")
     };
     return { src: src, k: NutriTipid.kcalParts(src), rate: NutriTipid.planRate(src), eta: NutriTipid.planEta(src) };
   }
@@ -345,12 +373,18 @@
       goalLine.textContent = "Fill in your age, weight and height to see your healthy range.";
       return;
     }
+    if (heldBy) {
+      goalLine.textContent = heldBy === "Diabetes"
+        ? "With diabetes the plan keeps your calories at maintenance, with no cut and no surplus. A dietitian can set another goal with you."
+        : "With anemia the plan keeps your calories at maintenance and favors dishes with more iron.";
+      return;
+    }
     var r = NutriTipid.healthyRange(cmNow());
     var rng = "Healthy range for your height: " + inUnit(r.minKg).toFixed(1) + " to " + wtText(r.maxKg) + ".";
     if (isNaN(tKg)) { goalLine.textContent = rng; return; }
     var kg = kgNow();
     var tk = round1(tKg);
-    var g = NutriTipid.goalFromTarget(kg, tk);
+    var g = goalNow(kg, tk);
     var lead = g === "hold" ? "Goal: hold weight." : "Goal: " + g + " " + wtText(Math.abs(tk - kg)) + ".";
     goalLine.textContent = lead + " " + rng;
   }
@@ -373,8 +407,9 @@
     refNote.textContent = msg;
     refNote.hidden = !msg;
   }
-  document.getElementById("conRow").addEventListener("click", updRefNote);
+  document.getElementById("conRow").addEventListener("click", function () { upd(); });
   function upd() {
+    syncHold();
     updRefNote();
     updGoal();
     budgetOut.textContent = "P" + budget.value;
@@ -516,7 +551,7 @@
       fail("Pick a target weight.", tgt);
       return;
     }
-    if (tk < rg.minKg || tk > rg.maxKg) {
+    if (!heldBy && (tk < rg.minKg || tk > rg.maxKg)) {
       fail("Pick a target between " + inUnit(rg.minKg).toFixed(1) + " and " + wtText(rg.maxKg) + ", the healthy range for your height.", tgt);
       return;
     }
@@ -526,7 +561,7 @@
       height: Math.round(cm), heightUnit: hUnit,
       activity: activity.value,
       activityLabel: activity.options[activity.selectedIndex].text,
-      targetKg: tk, goal: NutriTipid.goalFromTarget(Math.round(kg * 10) / 10, tk), budget: Number(budget.value),
+      targetKg: tk, goal: goalNow(Math.round(kg * 10) / 10, tk), budget: Number(budget.value),
       conditions: chipsIn("conRow"), allergies: chipsIn("allRow"),
       consent: consentChk.checked
     };

@@ -8,6 +8,9 @@ public class ProgressDto
     public string Today { get; set; } = string.Empty;
     /// <summary>The profile's target weight, null when none is saved.</summary>
     public double? TargetKg { get; set; }
+    /// <summary>The profile's goal (lose, hold or gain) and weight, which a weigh-in can change. Null without a profile.</summary>
+    public string? Goal { get; set; }
+    public double? WeightKg { get; set; }
     public List<WeighInDto> Entries { get; set; } = new();
     public WeightCallResult? Call { get; set; }
     public WeightNoteResult? Note { get; set; }

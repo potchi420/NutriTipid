@@ -135,7 +135,7 @@ against the original page after whitespace normalisation and the link rewrites.
   | --- | --- |
   | GET `/api/admin/board` | all dishes (off ones too) and the allergen lookup |
   | POST `/api/admin/dishes` | add dish |
-  | POST `/api/admin/dishes/{id}/edit` | edit dish (name, category, price, kcal, protein, allergens, source) |
+  | POST `/api/admin/dishes/{id}/edit` | edit dish (name, category, price, kcal, protein, allergens, source, soldAt) |
   | POST `/api/admin/dishes/{id}/price` | set price |
   | POST `/api/admin/dishes/{id}/active` | switch on or off `{ active }` |
   | POST `/api/admin/allergens` and `/api/admin/allergens/remove` | add or remove an allergen `{ name }` |
@@ -258,3 +258,29 @@ Rules to know
 - ActivityLevel.Factor keeps two decimals (1.38, 1.73); ProfileMapper.ExactFactor reads them back as 1.375 and 1.725.
 
 Checks: python3 tools/verify_step7.py. Tests: tests/NutriTipid.Tests/StatsRulesTests.cs.
+
+## Step 8: core planning features
+
+- **Health rule** (`NutritionService.HealthGoal`, mirrored in `profile.js`): diabetes = maintenance only, no cut and no surplus.
+  Anemia = no cut, iron counts four times in the planner. BMI under 18.5 = gain, unless diabetes. Hypertension = 1,500 mg
+  sodium limit, as before. The profile form disables the target weight while a condition holds it.
+- **Weigh-ins** set the profile's weight and calorie target. Reaching the target switches the goal to maintenance. A hold turns
+  back into a cut or a gain once the weight is more than 2 kg off the target. When the goal or the target changes, the plans are
+  archived and the planner rebuilds the meals still to come.
+- **Plans** are per week (`MealPlan.StartDate`). Next week's plan becomes the current one on Monday by itself. Past days, confirmed
+  meals and kept meals carry over every rebuild; past and confirmed ones keep the price they were planned at.
+- **Variety**: dishes of last week and of two weeks ago are marked down (`PlannerOptions.Recent`). On a low budget few dishes are
+  affordable, so there it is mostly the days that change.
+- **Weekly report**: `/report?week=yyyy-MM-dd` (student) and `/clinic/report?p=&week=` (clinic, consent checked, each open is
+  written to AccessLog). Last four weeks. Same figures as the other pages (`StatsService`).
+- **Sold at**: set per dish on the admin board. Only Pork sisig is filled in, it is the one dish the canteen interview names.
+- Unknown pages show `Views/Shared/NotFound.cshtml`. API calls keep their bare status codes.
+
+  | Call | Does |
+  |---|---|
+  | GET `/api/planner/current?next=true` | next week, `next` also works on every planner call below and in the table above |
+  | POST `/api/planner/generate` | new field `fresh`: the "Rebuild the rest" button, avoids the dishes it replaces |
+  | POST `/api/planner/keep` | `{ day, slot, keep }` keep a meal when the week is rebuilt |
+  | POST `/api/planner/hide` | `{ foodId, hide }` leave a dish out of plans and swaps, or allow it again |
+
+Tests: `tests/NutriTipid.Tests/CorePlanningTests.cs`.

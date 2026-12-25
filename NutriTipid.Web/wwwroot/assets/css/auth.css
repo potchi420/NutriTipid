@@ -327,3 +327,11 @@
     padding: 22px 20px;
   }
 }
+
+/* a field a health condition fixes (target weight) */
+.auth-input:disabled,
+.step-btn:disabled {
+  color: var(--muted);
+  background: var(--soft);
+  cursor: not-allowed;
+}

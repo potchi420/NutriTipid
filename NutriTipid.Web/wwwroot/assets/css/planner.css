@@ -271,6 +271,9 @@ select.auth-input {
   overflow-wrap: anywhere;
 }
 .dish-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 16px;
 }
 .dish-actions:empty {
@@ -405,6 +408,66 @@ select.auth-input {
 .meal .sheet-btn {
   position: relative;
   z-index: 1;
+}
+.meal-acts {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+.keep-btn {
+  min-width: 70px;
+}
+.keep-btn[aria-pressed="true"] {
+  color: var(--stamp);
+  border-color: var(--stamp);
+}
+/* this week or next week, under the title */
+.week-switch {
+  display: flex;
+  gap: 20px;
+  margin-top: 10px;
+}
+.week-switch button {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.week-switch button:hover {
+  color: var(--ink);
+}
+.week-switch button[aria-pressed="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+.week-switch button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.rebuild-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  margin-top: 16px;
+}
+.plan-main .rebuild-row .form-note {
+  margin: 0;
+}
+.hidden-dishes {
+  margin-top: 24px;
+}
+.hidden-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 14px;
 }
 .over-bud {
   color: #B3261E;
@@ -604,7 +667,8 @@ select.auth-input {
   .meal .nums b {
     margin-right: 8px;
   }
-  .meal .sheet-btn {
+  .meal > .sheet-btn,
+  .meal-acts {
     grid-area: 2 / 3;
     justify-self: end;
     align-self: center;
@@ -620,13 +684,17 @@ select.auth-input {
   .meal.swap-cand .nums {
     grid-area: 2 / 1;
   }
-  .meal.swap-cand .sheet-btn {
+  .meal.swap-cand > .sheet-btn {
     grid-area: 2 / 2;
   }
   .meal .sheet-btn {
     min-height: 40px;
     padding-top: 0;
     padding-bottom: 0;
+  }
+  .rebuild-row {
+    flex-direction: column;
+    align-items: flex-start;
   }
   .plan-top {
     align-items: flex-start;

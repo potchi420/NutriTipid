@@ -80,6 +80,7 @@ public class FoodBoardService
             Source = f.Source.Name,
             Method = f.DataMethod,
             Active = f.IsActive,
+            SoldAt = f.SoldAt,
             Base = SeedNames.ContainsKey(f.FoodId),
         };
     }
@@ -252,6 +253,11 @@ public class FoodBoardService
             return ApiResult.Fail("Pick a nutrient source from the list.", "source");
         }
 
+        if (!BoardRules.SellerOk(req.SoldAt))
+        {
+            return ApiResult.Fail("Pick where the dish is sold from the list.", "soldAt");
+        }
+
         var allergies = await _db.Allergies.ToListAsync();
         var picked = PickAllergies(allergies, req.Allergens);
         if (picked == null)
@@ -281,6 +287,7 @@ public class FoodBoardService
             SourceId = source.SourceId,
             IsActive = true,
             Notes = "Added on the admin board.",
+            SoldAt = BoardRules.Seller(req.SoldAt),
         };
         food.Nutrients.Add(new FoodNutrient { NutrientId = kcalNutrient.NutrientId, AmountPerServing = (decimal)req.Kcal!.Value });
         food.Nutrients.Add(new FoodNutrient { NutrientId = proteinNutrient.NutrientId, AmountPerServing = (decimal)req.Protein!.Value });
@@ -326,12 +333,14 @@ public class FoodBoardService
         {
             return ApiResult.Fail(nameError, "name");
         }
-        var priceError = BoardRules.PriceError(req.Price, true);
+        // values from the research (P88, 15.7 g) stay valid as long as they are not edited
+        var priceError = req.Price == (double)food.Price ? null : BoardRules.PriceError(req.Price, true);
         if (priceError != null)
         {
             return ApiResult.Fail(priceError, "price");
         }
-        var wholeError = BoardRules.WholeError(req.Kcal, req.Protein);
+        var wholeError = req.Kcal == AmountOf(food, KcalCode) && req.Protein == AmountOf(food, ProteinCode)
+            ? null : BoardRules.WholeError(req.Kcal, req.Protein);
         if (wholeError != null)
         {
             return ApiResult.Fail(wholeError, "kcal");
@@ -358,6 +367,11 @@ public class FoodBoardService
             return ApiResult.Fail("Pick a nutrient source from the list.", "source");
         }
 
+        if (!BoardRules.SellerOk(req.SoldAt))
+        {
+            return ApiResult.Fail("Pick where the dish is sold from the list.", "soldAt");
+        }
+
         var allergies = await _db.Allergies.ToListAsync();
         var picked = PickAllergies(allergies, req.Allergens);
         if (picked == null)
@@ -374,6 +388,7 @@ public class FoodBoardService
         }
 
         food.Name = name;
+        food.SoldAt = BoardRules.Seller(req.SoldAt);
         if (category != null)
         {
             food.CategoryId = category.CategoryId;

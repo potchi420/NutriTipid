@@ -37,8 +37,9 @@ public record AmdrRange(double Min, double Max);
 /// <summary>pdri().amdr.</summary>
 public record AmdrRanges(AmdrRange Protein, AmdrRange Fat, AmdrRange Carb);
 
-/// <summary>pdri() result.</summary>
-public record PdriRefs(int Kcal, double Protein, double VitA, double VitC, double Iron, AmdrRanges Amdr, double SodiumLimit, bool Hypertension);
+/// <summary>pdri() result. Anemia makes the planner weigh iron higher.</summary>
+public record PdriRefs(int Kcal, double Protein, double VitA, double VitC, double Iron, AmdrRanges Amdr, double SodiumLimit, bool Hypertension,
+    bool Anemia = false);
 
 /// <summary>fnriParts() result, each 0 to 100.</summary>
 public record FnriBreakdown(double Energy, double Protein, double Iron, double VitA, double VitC);
@@ -94,6 +95,61 @@ public class NutritionService
         return double.TryParse(m.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : double.NaN;
     }
 
+    private static bool HasCondition(ProfileInput p, string name)
+    {
+        return p.Conditions != null && p.Conditions.Any(c => (c ?? "null").Trim().ToLowerInvariant() == name);
+    }
+
+    // ---------- health rule ----------
+
+    private const string Diabetes = "diabetes";
+    private const string Anemia = "anemia";
+
+    /// <summary>True when the BMI is under 18.5 (WHO), false without a usable weight and height.</summary>
+    private static bool Underweight(ProfileInput p)
+    {
+        return p.Weight > 0 && p.Height > 0 && p.Weight / Math.Pow(p.Height / 100, 2) < 18.5;
+    }
+
+    /// <summary>
+    /// Mirrors healthGoal(src, goal), the goal the calorie target may use. Diabetes blocks both a cut and a surplus.
+    /// Anemia blocks a cut, and a surplus unless the student is underweight. Underweight always gains. These follow
+    /// HealthCondition.SolverAction (BLOCK_GOAL_CHANGE, MAINTAIN_IRON_BOOST); hypertension only changes the sodium limit.
+    /// </summary>
+    public string? HealthGoal(ProfileInput p, string? goal)
+    {
+        if (HasCondition(p, Diabetes)) return "hold";
+        if (Underweight(p)) return "gain";
+        if (HasCondition(p, Anemia)) return "hold";
+        return goal;
+    }
+
+    /// <summary>Mirrors healthHold(src): the condition that keeps the calories at maintenance, "" when none does.</summary>
+    public string HealthHold(ProfileInput? src)
+    {
+        if (src == null) return string.Empty;
+        if (HasCondition(src, Diabetes)) return "Diabetes";
+        return HasCondition(src, Anemia) && !Underweight(src) ? "Anemia" : string.Empty;
+    }
+
+    /// <summary>
+    /// The goal after a new weigh-in. A cut or a gain ends when the target is reached. A hold only turns back into a
+    /// cut or a gain when the weight is more than 2 kg off the target, so normal day to day changes do not flip it.
+    /// </summary>
+    public string NextGoal(ProfileInput p)
+    {
+        var goal = p.Goal ?? "hold";
+        if (p.Weight > 0 && p.TargetKg > 0)
+        {
+            var off = Round1(p.Weight - p.TargetKg);
+            if (goal == "lose" && off <= 0) goal = "hold";
+            else if (goal == "gain" && off >= 0) goal = "hold";
+            else if (goal == "hold" && off > 2) goal = "lose";
+            else if (goal == "hold" && off < -2) goal = "gain";
+        }
+        return HealthGoal(p, goal) ?? "hold";
+    }
+
     /// <summary>JavaScript Number(v) || 0 for a number.</summary>
     private static double Num0(double v)
     {
@@ -115,6 +171,7 @@ public class NutritionService
         var sex = src.Sex;
         var goal = src.Goal;
         if (string.IsNullOrEmpty(goal) && src.TargetKg > 0) goal = GoalFromTarget(w, src.TargetKg);
+        goal = HealthGoal(src, goal);
         var bmr = 10 * w + 6.25 * h - 5 * a + (sex == "M" ? 5 : sex == "F" ? -161 : -78);
         var factor = ParseFloat(src.Activity);
         if (double.IsNaN(factor) || factor == 0) factor = 12 / 10.0;
@@ -289,7 +346,8 @@ public class NutritionService
                 ? new AmdrRanges(new AmdrRange(10, 15), new AmdrRange(15, 30), new AmdrRange(55, 75))
                 : new AmdrRanges(new AmdrRange(6, 15), new AmdrRange(15, 30), new AmdrRange(55, 79)),
             htn ? 1500 : 2000,
-            htn);
+            htn,
+            HasCondition(p, Anemia));
     }
 
     /// <summary>Mirrors fnriParts(day, refs). Each part 0 to 100; energy is 100 within 90 to 110% of target.</summary>

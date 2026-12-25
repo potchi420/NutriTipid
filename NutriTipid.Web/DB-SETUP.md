@@ -116,7 +116,8 @@ SELECT "Name", "Price", "IsActive" FROM "FoodItem" WHERE "FoodId" > 67;   -- dis
 - SSL or timeout errors: Neon free projects suspend when idle, the first connection can take a few seconds. Retry.
 - Changing the model later: `dotnet ef migrations add <Name>` then `dotnet ef database update`.
 - Regenerating dish seed data: `python3 tools/gen_seed.py`, then add a new migration.
-- Static model check (no SDK needed): `python3 tools/verify_model.py`.
+- Static model check (no SDK needed): `python3 tools/verify_model.py`.
+
 
 ## Step 6 migration (required)
 
@@ -135,3 +136,16 @@ The app fails on food queries until the migration is applied. Stop the app, then
 
     dotnet ef migrations add AddPlanConfirmation
     dotnet ef database update
+
+## Step 8 migration (required)
+
+One migration for the core planning features. It adds `MealPlanDetail.Kept`, `MealPlan.ExtraRice`, `FoodItem.SoldAt`
+(Canteen, Carinderia, Both or null) and the table `UserHiddenFood` (UserId, FoodId). Existing rows stay as they are. This
+differs from the project's data dictionary, so update the dictionary.
+The app fails on food and plan queries until it is applied. Stop the app, then from the NutriTipid.Web folder:
+
+    dotnet ef migrations add AddCorePlanning
+    dotnet ef database update
+
+On the next start `DbSeeder` also applies the health rule once to saved profiles: a student with diabetes or anemia who still
+had a calorie cut is moved to maintenance, an underweight student to gaining.

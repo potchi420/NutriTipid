@@ -72,6 +72,22 @@ public class PlannerController : Controller
         return req == null ? Task.FromResult(Failed()) : RunAsync(id => _planner.SetBreakfastAsync(id, req));
     }
 
+    /// <summary>Keep a meal when the week is rebuilt, or let it go.</summary>
+    [HttpPost("api/planner/keep")]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> Keep([FromBody] KeepRequest? req)
+    {
+        return req == null ? Task.FromResult(Failed()) : RunAsync(id => _planner.KeepAsync(id, req));
+    }
+
+    /// <summary>"I don't like this dish" and showing it again.</summary>
+    [HttpPost("api/planner/hide")]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> Hide([FromBody] HideRequest? req)
+    {
+        return req == null ? Task.FromResult(Failed()) : RunAsync(id => _planner.HideAsync(id, req));
+    }
+
     private IActionResult Failed()
     {
         return Json(ApiResult.Fail(FoodBoardService.GenericMessage));

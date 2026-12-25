@@ -66,6 +66,13 @@ img {
 a {
   color: inherit;
 }
+/* browsers give form controls their own font */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
 .wrap {
   max-width: 1140px;
   margin: 0 auto;

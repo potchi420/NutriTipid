@@ -1,0 +1,186 @@
+/* weekly report, a plain page made for paper. no cards, hairlines only */
+.report-wrap {
+  width: min(820px, 100%);
+  margin: 0 auto;
+  padding: 32px max(24px, env(safe-area-inset-left)) 88px;
+}
+.report-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  flex-wrap: wrap;
+}
+.report-wrap h1 {
+  margin: 10px 0 0;
+  font-size: clamp(30px, 5vw, 40px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.report-top .auth-sub {
+  margin-bottom: 0;
+}
+.report-weeks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 20px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.report-weeks a {
+  padding: 6px 0;
+  color: var(--muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+.report-weeks a:hover {
+  color: var(--ink);
+}
+.report-weeks a[aria-current="page"] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+.report-weeks a:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.report-wrap section {
+  margin-top: 32px;
+}
+.report-wrap h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.report-wrap section > p {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.report-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.report-wrap tr {
+  border-bottom: 1px solid var(--line);
+}
+.report-wrap th,
+.report-wrap td {
+  padding: 9px 12px 9px 0;
+  text-align: left;
+  vertical-align: top;
+}
+.report-wrap th {
+  font-weight: 600;
+}
+.report-figs th {
+  width: 40%;
+}
+.report-figs td:nth-child(2) {
+  font-weight: 700;
+}
+.report-figs td:last-child {
+  color: var(--muted);
+  text-align: right;
+  padding-right: 0;
+}
+.report-days thead th {
+  color: var(--muted);
+}
+.report-days th:first-child {
+  white-space: nowrap;
+}
+.report-days th:nth-child(n + 3),
+.report-days td:nth-child(n + 3) {
+  text-align: right;
+  white-space: nowrap;
+}
+.report-days th:last-child,
+.report-days td:last-child {
+  padding-right: 0;
+}
+.report-scroll {
+  overflow-x: auto;
+}
+.report-days {
+  min-width: 560px;
+}
+.report-wrap section > .report-small {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.report-foot {
+  margin-top: 32px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.report-foot p {
+  margin: 0 0 6px;
+}
+
+@page {
+  margin: 14mm;
+}
+@media print {
+  /* paper is white in either color mode */
+  :root,
+  [data-theme="dark"] {
+    color-scheme: light;
+    --bg: white;
+    --surface: white;
+    --ink: black;
+    --muted: dimgray;
+    --line: silver;
+  }
+  .site-header,
+  .tabbar,
+  .back-link,
+  .report-weeks,
+  #printBtn {
+    display: none !important;
+  }
+  .report-wrap {
+    width: auto;
+    padding: 0;
+  }
+  .report-wrap h1 {
+    margin: 0;
+    font-size: 18pt;
+  }
+  .report-wrap section {
+    margin-top: 11pt;
+  }
+  .report-wrap h2 {
+    font-size: 12pt;
+    margin-bottom: 2pt;
+    break-after: avoid;
+  }
+  .report-wrap table {
+    font-size: 9.5pt;
+    line-height: 1.3;
+  }
+  .report-wrap th,
+  .report-wrap td {
+    padding-top: 3pt;
+    padding-bottom: 3pt;
+  }
+  .report-wrap tr {
+    break-inside: avoid;
+  }
+  .report-foot {
+    margin-top: 11pt;
+    font-size: 8.5pt;
+  }
+  .report-scroll {
+    overflow: visible;
+  }
+  .report-days {
+    min-width: 0;
+  }
+}

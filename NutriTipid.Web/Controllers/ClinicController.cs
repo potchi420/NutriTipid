@@ -37,6 +37,17 @@ public class ClinicController : Controller
         return View();
     }
 
+    /// <summary>The printable weekly report of a student who shares. Anyone else goes to the patient page, which says why.</summary>
+    [HttpGet("clinic/report")]
+    public async Task<IActionResult> WeekReport(int p, string? week)
+    {
+        var me = await _users.GetUserAsync(User);
+        if (me == null) return NotFound();
+        Response.Headers.CacheControl = "no-store";
+        var report = await _clinic.WeekReportAsync(p, week, me);
+        return report == null ? Redirect("/clinic/patient?p=" + p) : View("~/Views/Progress/Report.cshtml", report);
+    }
+
     // ---------- JSON API ----------
 
     /// <summary>Consented students only, ?q= searches name and email.</summary>

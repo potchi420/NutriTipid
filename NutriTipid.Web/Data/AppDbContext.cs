@@ -26,6 +26,7 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>
     public DbSet<Ingredient> Ingredients => Set<Ingredient>();
     public DbSet<FoodIngredient> FoodIngredients => Set<FoodIngredient>();
     public DbSet<FoodAllergen> FoodAllergens => Set<FoodAllergen>();
+    public DbSet<UserHiddenFood> UserHiddenFoods => Set<UserHiddenFood>();
     public DbSet<MealType> MealTypes => Set<MealType>();
     public DbSet<MealPlan> MealPlans => Set<MealPlan>();
     public DbSet<MealPlanDetail> MealPlanDetails => Set<MealPlanDetail>();
@@ -162,6 +163,7 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>
             {
                 t.HasCheckConstraint("CK_FoodItem_Price", "\"Price\" >= 0");
                 t.HasCheckConstraint("CK_FoodItem_DataMethod", "\"DataMethod\" IN ('Direct', 'Computed', 'Estimate')");
+                t.HasCheckConstraint("CK_FoodItem_SoldAt", "\"SoldAt\" IN ('Canteen', 'Carinderia', 'Both')");
             });
             e.HasKey(x => x.FoodId);
             e.Property(x => x.ServingQty).HasPrecision(6, 2);
@@ -208,6 +210,16 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>
                 .HasForeignKey(x => x.AllergyId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        builder.Entity<UserHiddenFood>(e =>
+        {
+            e.ToTable("UserHiddenFood");
+            e.HasKey(x => new { x.UserId, x.FoodId });
+            e.HasOne(x => x.User).WithMany()
+                .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Food).WithMany()
+                .HasForeignKey(x => x.FoodId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         // ---- Plans, tracker, audit ----
         builder.Entity<MealPlan>(e =>
         {
@@ -221,6 +233,7 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>
             e.Property(x => x.TotalCost).HasPrecision(8, 2);
             e.Property(x => x.AvgFnriScore).HasPrecision(5, 2);
             e.Property(x => x.CreatedAt).HasColumnType("timestamp with time zone").HasDefaultValueSql("now()");
+            e.Property(x => x.ExtraRice).HasDefaultValue(false);
             e.HasIndex(x => x.UserId);
             e.HasOne(x => x.User).WithMany(u => u.MealPlans)
                 .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
@@ -235,6 +248,7 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>
             e.HasKey(x => x.DetailId);
             e.Property(x => x.Servings).HasPrecision(6, 2);
             e.Property(x => x.Cost).HasPrecision(8, 2);
+            e.Property(x => x.Kept).HasDefaultValue(false);
             e.HasIndex(x => x.PlanId);
             e.HasOne(x => x.Plan).WithMany(p => p.Details)
                 .HasForeignKey(x => x.PlanId).OnDelete(DeleteBehavior.Cascade);

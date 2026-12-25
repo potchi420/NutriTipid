@@ -37,7 +37,8 @@ public record PlannerDishSource(
     double Price,
     bool Active,
     IReadOnlyDictionary<string, double> Nutrients,
-    IReadOnlyList<string> Allergens);
+    IReadOnlyList<string> Allergens,
+    string? SoldAt = null);
 
 /// <summary>One dish of the planner's DISHES list, or one part of a meal (rice times n cups).</summary>
 public class PlannerDish
@@ -59,6 +60,8 @@ public class PlannerDish
     public string Color = string.Empty;
     public string? Ink;
     public string? Img;
+    /// <summary>Canteen, Carinderia or Both, null when not recorded.</summary>
+    public string? SoldAt;
 }
 
 /// <summary>A meal: one dish, or rice plus one dish (mealOf), or one of the two packed placeholders.</summary>
@@ -92,6 +95,10 @@ public class PlannerRow
     public PlannerMeal Meal = null!;
     public bool Packed;
     public bool Swapped;
+    /// <summary>The student keeps this meal when the week is rebuilt.</summary>
+    public bool Kept;
+    /// <summary>Confirmed as eaten.</summary>
+    public bool Confirmed;
 }
 
 /// <summary>Day or week-average totals (totals() in the script).</summary>
@@ -118,6 +125,16 @@ public class PlannerSummary
 }
 
 public record PlannerCandidate(PlannerMeal Meal, bool Blocked, string Reason);
+
+/// <summary>
+/// What the engine knows beyond the script's inputs. Hidden: dishes the student does not want. Recent: FoodId to a
+/// score penalty for dishes of earlier weeks, so the next week is not the same one again. Both are empty by default.
+/// </summary>
+public class PlannerOptions
+{
+    public IReadOnlyCollection<int> Hidden { get; init; } = Array.Empty<int>();
+    public IReadOnlyDictionary<int, double> Recent { get; init; } = new Dictionary<int, double>();
+}
 
 /// <summary>Turns board rows into the planner's DISHES list. No database.</summary>
 public static class PlannerDishes
@@ -166,6 +183,7 @@ public static class PlannerDishes
                 Cat = BoardRules.CatKey(s.CategoryName),
                 Price = s.Price,
                 Live = s.Active,
+                SoldAt = s.SoldAt,
                 Al = s.Allergens.ToList(),
             };
             double Get(string code) => s.Nutrients.TryGetValue(code, out var v) ? v : 0;
@@ -224,6 +242,8 @@ public static class PlannerDishes
 /// C# port of the planner script (static original: pages/planner.html). Pure: no database, clock or randomness, so
 /// the same dishes, budget, references, allergies and extra rice choice always give the same week. Constants,
 /// iteration order, tie-breaks and rounding follow the script; names in comments are the script's functions.
+/// Added since: PlannerOptions, meals that stay in place while the rest is rebuilt (Rebuild), and four times the
+/// weight on iron for anemia. Without those the result is the script's.
 /// </summary>
 public class PlannerEngine
 {
@@ -252,6 +272,10 @@ public class PlannerEngine
     private readonly PlannerDish? _rice;
     private readonly List<PlannerMeal>[] _pool = new List<PlannerMeal>[4];
     private readonly Dictionary<PlannerMeal, bool> _okCache = new();
+    private readonly HashSet<int> _hidden;
+    private readonly IReadOnlyDictionary<int, double> _recent;
+    private readonly double _wIron;
+    private bool _probing;
 
     public PlannerMeal PackedBreakfast { get; }
     public PlannerMeal PackedMeal { get; }
@@ -264,8 +288,11 @@ public class PlannerEngine
     /// <param name="allergies">The profile's allergy list.</param>
     /// <param name="knownAllergens">Allergy table names (the script's admin lookup).</param>
     public PlannerEngine(NutritionService nutrition, List<PlannerDish> dishes, double budget, PdriRefs refs,
-        IEnumerable<string?>? allergies, IEnumerable<string?>? knownAllergens, bool extraRice)
+        IEnumerable<string?>? allergies, IEnumerable<string?>? knownAllergens, bool extraRice, PlannerOptions? options = null)
     {
+        _hidden = new HashSet<int>(options?.Hidden ?? Array.Empty<int>());
+        _recent = options?.Recent ?? new Dictionary<int, double>();
+        _wIron = refs.Anemia ? 4 : 1;
         _nutrition = nutrition;
         _dishes = dishes;
         _ref = refs;
@@ -386,7 +413,7 @@ public class PlannerEngine
         _pool[3] = new List<PlannerMeal>();
         foreach (var d in _dishes)
         {
-            if (!d.Live) continue;
+            if (!d.Live || IsHidden(d)) continue;
             if (d.Cat == "rice" && d.Key != PlannerDishes.PlainRice)
             {
                 _pool[0].Add(MealOf(0, d));
@@ -404,6 +431,9 @@ public class PlannerEngine
         _pool[2] = _pool[1];
     }
 
+    /// <summary>Plain rice cannot be hidden, every ulam needs it.</summary>
+    private bool IsHidden(PlannerDish d) => d.Key != PlannerDishes.PlainRice && _hidden.Contains(d.FoodId);
+
     private List<PlannerMeal> PoolFor(int slot) => _pool[Kind[slot]];
 
     /// <summary>The meal of that dish in the slot's pool, or null when the slot cannot take it.</summary>
@@ -412,17 +442,24 @@ public class PlannerEngine
         return PoolFor(slot).FirstOrDefault(m => m.Main!.FoodId == foodId && m.Cups == cups);
     }
 
-    /// <summary>A stored meal rebuilt from its dish and rice cups. Null when the dish (or the rice) is gone or off.</summary>
-    public PlannerMeal? Compose(int foodId, int cups)
+    /// <summary>
+    /// A stored meal rebuilt from its dish and rice cups. Null when the dish (or the rice) is gone, or off the board
+    /// unless allowOff (a meal that was already eaten).
+    /// </summary>
+    public PlannerMeal? Compose(int foodId, int cups, bool allowOff = false)
     {
         var d = _dishes.FirstOrDefault(x => x.FoodId == foodId);
-        if (d == null || !d.Live) return null;
+        if (d == null || !(d.Live || allowOff)) return null;
         if (cups <= 0) return MealOf(0, d);
-        if (_rice == null || !_rice.Live) return null;
+        if (_rice == null || !(_rice.Live || allowOff)) return null;
         return MealOf(cups, RiceOf(cups), d);
     }
 
     public int? RiceFoodId => _rice?.FoodId;
+
+    public bool IsLive(int foodId) => _dishes.Any(d => d.FoodId == foodId && d.Live);
+
+    public bool IsHiddenFood(int foodId) => _hidden.Contains(foodId);
 
     // ---------- allergens ----------
 
@@ -498,13 +535,20 @@ public class PlannerEngine
     private double MealNutr(PlannerMeal m, int s)
     {
         var c = NCap[s];
-        return Math.Min(c, m.N.Protein / _ref.Protein) + Math.Min(c, m.N.Iron / _ref.Iron) +
+        return Math.Min(c, m.N.Protein / _ref.Protein) + _wIron * Math.Min(c, m.N.Iron / _ref.Iron) +
             Math.Min(c, m.N.VitA / _ref.VitA) + Math.Min(c, m.N.VitC / _ref.VitC);
+    }
+
+    /// <summary>The penalty for a dish of an earlier week, 0 while the budget is probed.</summary>
+    private double RecentPen(PlannerMeal m)
+    {
+        if (_probing || _recent.Count == 0 || m.Key == null || m.Main == null) return 0;
+        return _recent.TryGetValue(m.Main.FoodId, out var v) ? v : 0;
     }
 
     private double Solo(PlannerMeal m, int s, double budget)
     {
-        return MealNutr(m, s) + WKcal * Math.Min(1, m.N.Kcal / (_ref.Kcal * 0.35)) - WCost * m.Price / budget - 0.15 * m.Price / (budget * SlotShare[s]);
+        return MealNutr(m, s) - RecentPen(m) + WKcal * Math.Min(1, m.N.Kcal / (_ref.Kcal * 0.35)) - WCost * m.Price / budget - 0.15 * m.Price / (budget * SlotShare[s]);
     }
 
     private double EnergyPen(double kcal)
@@ -524,10 +568,10 @@ public class PlannerEngine
             cost += m.Price; kcal += m.N.Kcal; sod += m.N.Sodium;
             pr += m.N.Protein; ir += m.N.Iron; va += m.N.VitA; vc += m.N.VitC;
             pen += 0.15 * m.Price / (budget * SlotShare[Kind[i]]);
-            if (m.Key != null) pen += WRep * Count(used, m.Key);
+            if (m.Key != null) pen += WRep * Count(used, m.Key) + RecentPen(m);
             if (m.Packed && (i > 0 || !packedDay)) pen += 5;
         }
-        var sc = Math.Min(1, pr / _ref.Protein) + Math.Min(1, ir / _ref.Iron) + Math.Min(1, va / _ref.VitA) + Math.Min(1, vc / _ref.VitC);
+        var sc = Math.Min(1, pr / _ref.Protein) + _wIron * Math.Min(1, ir / _ref.Iron) + Math.Min(1, va / _ref.VitA) + Math.Min(1, vc / _ref.VitC);
         sc -= EnergyPen(kcal);
         sc -= WCost * cost / budget + pen;
         if (sod > _ref.SodiumLimit) sc -= 6 + (sod - _ref.SodiumLimit) / _ref.SodiumLimit * 4;
@@ -640,6 +684,152 @@ public class PlannerEngine
 
     public static bool[] AllPacked() => new[] { true, true, true, true, true, true, true };
 
+    // ---------- rebuilding around meals that stay ----------
+
+    /// <summary>
+    /// One day around the meals that stay. stay has five slots, null = free. A second snack only stays together with
+    /// something in the first snack slot. Meals that stay are never refused, so a day they already push over the
+    /// budget gets packed meals in its free slots.
+    /// </summary>
+    private List<PlannerRow> BuildDayAround(List<PlannerRow>?[] week, int di, bool packedDay, PlannerMeal?[] stay)
+    {
+        var used = UsedExcept(week, di);
+        var taken = new Dictionary<string, int>(used, StringComparer.Ordinal);
+        foreach (var m in stay)
+        {
+            if (m != null) Tally(taken, m);
+        }
+        var limit = Math.Max(Budget, stay.Sum(m => m?.Price ?? 0));
+        List<PlannerMeal> Options(int slot, int kind, bool home) =>
+            stay[slot] != null ? new List<PlannerMeal> { stay[slot]! }
+            : home ? new List<PlannerMeal> { PackedBreakfast }
+            : Shortlist(_pool[kind], kind, taken, limit);
+        var p0 = Options(0, 0, packedDay);
+        // "On campus today?" is the student's own call: buy the breakfast whenever one fits
+        if (!packedDay && stay[0] == null && p0.Count > 1) p0.RemoveAll(m => m.Packed);
+        var p1 = Options(1, 1, false);
+        var p2 = Options(2, 2, false);
+        var p3 = Options(3, 3, false);
+        var p4 = Options(4, 3, false);
+
+        var so = new List<(PlannerMeal A, PlannerMeal? B, double Price)>();
+        foreach (var a in p3)
+        {
+            if (stay[4] == null) so.Add((a, null, a.Price));
+            for (var j = 0; j < p4.Count; j++)
+            {
+                var b = p4[j];
+                // two free snacks: each pair once
+                if (stay[3] == null && stay[4] == null && j <= p3.IndexOf(a)) continue;
+                if (!a.Packed && !b.Packed) so.Add((a, b, a.Price + b.Price));
+            }
+        }
+        var best = BestAround(p0, p1, p2, so, packedDay, used, taken, stay, limit);
+        if (best == null && stay[0] == null)
+        {
+            p0 = new List<PlannerMeal> { PackedBreakfast };
+            best = BestAround(p0, p1, p2, so, packedDay, used, taken, stay, limit);
+        }
+        // the second snack stays and nothing fits before it: it moves up
+        if (best == null && stay[4] != null)
+        {
+            so = new List<(PlannerMeal A, PlannerMeal? B, double Price)> { (stay[4]!, null, stay[4]!.Price) };
+            best = BestAround(p0, p1, p2, so, packedDay, used, taken, stay, limit);
+        }
+        best ??= new[] { stay[0] ?? PackedBreakfast, stay[1] ?? PackedMeal, stay[2] ?? PackedMeal, stay[3] ?? PackedMeal };
+        return best.Select((m, s) => new PlannerRow { Slot = Meals[s], Meal = m, Packed = m.Packed }).ToList();
+    }
+
+    private PlannerMeal[]? BestAround(List<PlannerMeal> p0, List<PlannerMeal> p1, List<PlannerMeal> p2,
+        List<(PlannerMeal A, PlannerMeal? B, double Price)> snacks, bool packedDay, Dictionary<string, int> used,
+        Dictionary<string, int> taken, PlannerMeal?[] stay, double limit)
+    {
+        var day = new PlannerMeal[5];
+        PlannerMeal[]? best = null;
+        var bestScore = double.NegativeInfinity;
+        foreach (var breakfast in p0)
+        {
+            foreach (var lunch in p1)
+            {
+                foreach (var dinner in p2)
+                {
+                    var baseCost = breakfast.Price + lunch.Price + dinner.Price;
+                    if (baseCost > limit) continue;
+                    foreach (var sp in snacks)
+                    {
+                        if (baseCost + sp.Price > limit) continue;
+                        day[0] = breakfast;
+                        day[1] = lunch;
+                        day[2] = dinner;
+                        day[3] = sp.A;
+                        var len = 4;
+                        if (sp.B != null) day[len++] = sp.B;
+                        var sc = DayEval(day, len, packedDay, used, Budget);
+                        if (sc > bestScore && FreeOk(day, len, taken, stay))
+                        {
+                            bestScore = sc;
+                            best = day.Take(len).ToArray();
+                        }
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    /// <summary>ComboOk for the free meals only: taken already counts the meals that stay.</summary>
+    private static bool FreeOk(PlannerMeal[] day, int len, Dictionary<string, int> taken, PlannerMeal?[] stay)
+    {
+        var t = new Dictionary<string, int>(taken, StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var m in stay)
+        {
+            if (m?.Key != null) seen.Add(m.Key);
+        }
+        for (var i = 0; i < len; i++)
+        {
+            var m = day[i];
+            if (m.Key == null || stay.Contains(m)) continue;
+            if (!Allowed(m, t) || !seen.Add(m.Key)) return false;
+            Tally(t, m);
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Fill the free slots of a week, Monday to Sunday. stay[day][slot] null = free. Meals that stay on later days
+    /// already count for variety while the earlier days are built.
+    /// </summary>
+    public List<PlannerRow>[] Rebuild(PlannerMeal?[][] stay, bool[] packedDays)
+    {
+        var week = new List<PlannerRow>?[7];
+        for (var i = 0; i < 7; i++)
+        {
+            week[i] = stay[i].Where(m => m != null)
+                .Select(m => new PlannerRow { Meal = m!, Packed = m!.Packed }).ToList();
+        }
+        for (var i = 0; i < 7; i++) week[i] = FillDay(week, i, packedDays[i], stay[i]);
+        return week!;
+    }
+
+    /// <summary>One day of a finished week, rebuilt around the meals that stay.</summary>
+    public List<PlannerRow> RebuildDay(List<PlannerRow>[] week, int di, bool packedDay, PlannerMeal?[] stay)
+    {
+        return FillDay((List<PlannerRow>?[])week, di, packedDay, stay);
+    }
+
+    private List<PlannerRow> FillDay(List<PlannerRow>?[] week, int di, bool packedDay, PlannerMeal?[] stay)
+    {
+        if (packedDay && stay.All(m => m == null)) return BuildDay(week, di, packedDay, Budget);
+        // every main slot stays (a past day): nothing to fill, and no second snack on top
+        if (stay.Take(4).All(m => m != null))
+        {
+            return stay.Where(m => m != null)
+                .Select((m, s) => new PlannerRow { Slot = Meals[s], Meal = m!, Packed = m!.Packed }).ToList();
+        }
+        return BuildDayAround(week, di, packedDay, stay);
+    }
+
     // ---------- budget probe ----------
 
     private double ProbeDay(double budget)
@@ -657,13 +847,21 @@ public class PlannerEngine
     public int? BudgetNeeded()
     {
         int lo = (int)Math.Floor(Budget / 5) + 1, hi = 60;
-        if (lo > hi || !(ProbeDay(300) >= 0.9)) return null;
-        while (lo < hi)
+        _probing = true;
+        try
         {
-            var mid = (lo + hi) / 2;
-            if (ProbeDay(mid * 5) >= 0.9) hi = mid; else lo = mid + 1;
+            if (lo > hi || !(ProbeDay(300) >= 0.9)) return null;
+            while (lo < hi)
+            {
+                var mid = (lo + hi) / 2;
+                if (ProbeDay(mid * 5) >= 0.9) hi = mid; else lo = mid + 1;
+            }
+            return lo * 5;
         }
-        return lo * 5;
+        finally
+        {
+            _probing = false;
+        }
     }
 
     // ---------- swap ----------
@@ -805,7 +1003,8 @@ public class PlannerEngine
         }
         if (any)
         {
-            s.PackedNote = "Some meals are packed from home because no dish on the board fits your budget and allergies. Add your own food there to reach your calorie target.";
+            s.PackedNote = "Some meals are packed from home because no dish on the board fits your budget" +
+                (_hidden.Count > 0 ? ", allergies and hidden dishes" : " and allergies") + ". Add your own food there to reach your calorie target.";
         }
 
         if (avg.Kcal / _ref.Kcal < 0.9)
@@ -828,6 +1027,8 @@ public class PlannerEngine
         {
             if (comp[i] < comp[low]) low = i;
         }
+        // anemia: iron first until the week meets it
+        if (_ref.Anemia && comp[2] < 99.5) low = 2;
         var key = new[] { "", "protein", "iron", "vitA", "vitC" }[low];
         var label = new[] { "", "protein", "iron", "vitamin A", "vitamin C" }[low];
         var unit = new[] { "", "g", "mg", "\u00b5g", "mg" }[low];
@@ -840,7 +1041,7 @@ public class PlannerEngine
         var list = _dishes
             .Where(d =>
             {
-                if (d.Key == PlannerDishes.PlainRice || !d.Live || d.Price > room || Value(d.N) <= 0) return false;
+                if (d.Key == PlannerDishes.PlainRice || !d.Live || IsHidden(d) || d.Price > room || Value(d.N) <= 0) return false;
                 if (low == 3 && (Liver.Contains(d.Key.ToLowerInvariant()) || Liver.Contains(d.Name.ToLowerInvariant()))) return false;
                 return Ok(MealOf(0, d));
             })

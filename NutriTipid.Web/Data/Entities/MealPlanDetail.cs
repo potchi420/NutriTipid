@@ -9,6 +9,8 @@ public class MealPlanDetail
     public int FoodId { get; set; }
     public decimal Servings { get; set; }
     public decimal Cost { get; set; }
+    /// <summary>The student keeps this meal: rebuilding the week leaves it alone.</summary>
+    public bool Kept { get; set; }
 
     public MealPlan Plan { get; set; } = null!;
     public MealType MealType { get; set; } = null!;

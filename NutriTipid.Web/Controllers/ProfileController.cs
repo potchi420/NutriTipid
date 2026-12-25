@@ -126,17 +126,21 @@ public class ProfileController : Controller
                 hUnit == "cm" ? "Height looks off. Use 130 to 220 cm." : "Height looks off. Use 3 to 8 ft.", "height"));
         }
 
+        // a condition can fix the goal: the calories stay at maintenance and the target is today's weight
+        var kg = Math.Floor(w * 10 + 0.5) / 10;
+        var held = _nutrition.HealthHold(new ProfileInput(Weight: kg, Height: cm, Conditions: req.Conditions)).Length > 0;
+        if (held) req.TargetKg = kg;
+
         // target weight must sit inside the healthy range for the height
         if (!req.TargetKg.HasValue || double.IsNaN(req.TargetKg.Value))
         {
             return Json(ProfileResult.Fail("Pick a target weight.", "target"));
         }
-        var kg = Math.Floor(w * 10 + 0.5) / 10;
         var tk = Math.Floor(req.TargetKg.Value * 10 + 0.5) / 10;
         var range = _nutrition.HealthyRange(cm);
         // the browser checks the unrounded feet-to-cm height, the stored one is rounded to whole cm
         var slack = hUnit == "ft" ? 0.2 : 0.0;
-        if (tk < range.MinKg - slack || tk > range.MaxKg + slack)
+        if (!held && (tk < range.MinKg - slack || tk > range.MaxKg + slack))
         {
             string InUnit(double kgValue) =>
                 (Math.Floor((wUnit == "lb" ? kgValue / LbPerKg : kgValue) * 10 + 0.5) / 10).ToString("F1", CultureInfo.InvariantCulture);
@@ -198,10 +202,11 @@ public class ProfileController : Controller
             .ToHashSet();
 
         // goal and calorie target come from the shared nutrition rules, never from the client
-        var goal = _nutrition.GoalFromTarget(kg, tk);
         var factorText = ProfileMapper.FactorText(level.Factor);
-        var target = _nutrition.KcalTarget(new ProfileInput(
-            Age: Math.Round(a), Sex: sexCode, Weight: kg, Height: cm, Activity: factorText, Goal: goal, TargetKg: tk));
+        var input = new ProfileInput(Age: Math.Round(a), Sex: sexCode, Weight: kg, Height: cm, Activity: factorText,
+            TargetKg: tk, Conditions: conditionNames);
+        var goal = _nutrition.HealthGoal(input, _nutrition.GoalFromTarget(kg, tk)) ?? "hold";
+        var target = _nutrition.KcalTarget(input with { Goal = goal });
 
         // upsert
         var profile = await _db.UserProfiles

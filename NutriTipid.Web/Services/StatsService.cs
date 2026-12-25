@@ -36,7 +36,8 @@ public class StatsService
         /// <summary>Monday to the newest plan of that week.</summary>
         public Dictionary<DateOnly, MealPlan> Plans { get; init; } = new();
         public List<IntakeLog> Intake { get; init; } = new();
-        public List<SwapHistory> Swaps { get; init; } = new();
+        /// <summary>Accepted swaps by the Monday of the plan they changed.</summary>
+        public ILookup<DateOnly, SwapHistory> Swaps { get; init; } = Array.Empty<SwapHistory>().ToLookup(_ => DateOnly.MinValue);
         public Dictionary<int, FoodItem> Foods { get; init; } = new();
         public Dictionary<int, PlannerDish> Dishes { get; init; } = new();
     }
@@ -73,10 +74,11 @@ public class StatsService
             .Where(l => ids.Contains(l.UserId) && l.LogDate >= first)
             .OrderBy(l => l.LogId)
             .ToListAsync();
-        // midnight of this Monday in the Philippines (UTC+8)
-        var weekStartUtc = DateTime.SpecifyKind(thisMonday.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc).AddHours(-8);
+        // a plan can be made the week before, so go back one more week (midnight in the Philippines, UTC+8)
+        var sinceUtc = DateTime.SpecifyKind(first.AddDays(-7).ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc).AddHours(-8);
         var swaps = await _db.SwapHistories.AsNoTracking()
-            .Where(s => ids.Contains(s.UserId) && s.Accepted && s.CreatedAt >= weekStartUtc)
+            .Include(s => s.Detail).ThenInclude(d => d!.Plan)
+            .Where(s => ids.Contains(s.UserId) && s.Accepted && s.CreatedAt >= sinceUtc)
             .ToListAsync();
 
         var foodIds = plans.SelectMany(p => p.Details.Select(d => d.FoodId))
@@ -126,12 +128,18 @@ public class StatsService
                 // a week's newest plan is the one in force (rows are ordered by id)
                 Plans = plans.Where(p => p.UserId == id).GroupBy(p => p.StartDate).ToDictionary(g => g.Key, g => g.Last()),
                 Intake = intake.Where(l => l.UserId == id).ToList(),
-                Swaps = swaps.Where(s => s.UserId == id).ToList(),
+                Swaps = swaps.Where(s => s.UserId == id).ToLookup(WeekOf),
                 Foods = byId,
                 Dishes = dishes,
             };
         }
         return result;
+    }
+
+    /// <summary>The week of the plan the swap changed. A swap whose meal was replaced since counts by its date.</summary>
+    private static DateOnly WeekOf(SwapHistory s)
+    {
+        return s.Detail?.Plan.StartDate ?? IntakeRules.Monday(DateOnly.FromDateTime(s.CreatedAt.AddHours(8)));
     }
 
     // ---------- shaping ----------
@@ -260,7 +268,7 @@ public class StatsService
             KcalTarget = data.Targets.Kcal,
             ProteinTarget = data.Targets.Refs?.Protein ?? 0,
             Week = week,
-            SwapLine = StatsRules.SwapLine(data.Swaps.Count, data.Swaps.Sum(s => (double)s.CostDiff)),
+            SwapLine = StatsRules.SwapLine(data.Swaps[monday].Count(), data.Swaps[monday].Sum(s => (double)s.CostDiff)),
             MicroNote = StatsRules.MicroNote(week.VitAPct, week.VitCPct, week.IronPct),
             BalanceNote = StatsRules.BalanceNote(week),
         };

@@ -88,6 +88,13 @@
     <option value="FNRI">FNRI</option>
     <option value="USDA">USDA</option>
   </select>
+  <label class="auth-label" for="dishSold">Sold at</label>
+  <select id="dishSold" class="auth-input">
+    <option value="">Not recorded</option>
+    <option value="Canteen">Canteen</option>
+    <option value="Carinderia">Carinderia</option>
+    <option value="Both">Canteen and carinderia</option>
+  </select>
   <p class="sheet-note" id="dishErr"></p>
   <button type="button" class="btn btn-primary sheet-save" id="dishSave">Save dish</button>
 </section>
@@ -212,6 +219,7 @@
         rawCat: d.rawCat,
         al: d.al || [],
         nsrc: d.nsrc || null,
+        soldAt: d.soldAt || "",
         active: d.active,
         dot: v.dot,
         color: v.color,
@@ -229,9 +237,11 @@
   var addDishBtn = document.getElementById("addDish");
   var state = { q: "", page: 1, showOff: false };
 
+  /* where a dish is sold, "" while nobody recorded it */
+  function soldText(v) { return v === "Both" ? "Canteen and carinderia" : v || ""; }
   function matches(d) {
     if (!state.q) return true;
-    var hay = (d.name + " " + d.cat + " " + (d.nsrc || "") + " " + (d.al || []).join(" ")).toLowerCase();
+    var hay = (d.name + " " + d.cat + " " + (d.nsrc || "") + " " + soldText(d.soldAt) + " " + (d.al || []).join(" ")).toLowerCase();
     return hay.indexOf(state.q.toLowerCase()) >= 0;
   }
 
@@ -239,8 +249,10 @@
      that feed the board */
   function renderTally(rows) {
     var mapped = rows.filter(function (d) { return d.nsrc; }).length;
+    var sold = rows.filter(function (d) { return d.soldAt; }).length;
     document.getElementById("sourceTally").textContent =
-      mapped + " of " + rows.length + " dishes map to a named composition table.";
+      mapped + " of " + rows.length + " dishes map to a named composition table. " +
+      sold + " have a recorded seller.";
   }
   function renderBoard() {
     var all = dishList();
@@ -313,7 +325,7 @@
     strong.textContent = d.name;
     who.appendChild(strong);
     var meta = document.createElement("span");
-    meta.textContent = d.cat + (d.nsrc ? " \u00B7 " + d.nsrc : "") + " \u00B7 " + d.kcal + " kcal \u00B7 " + d.protein + "g protein";
+    meta.textContent = d.cat + (d.nsrc ? " \u00B7 " + d.nsrc : "") + " \u00B7 " + d.kcal + " kcal \u00B7 " + d.protein + "g protein" + (d.soldAt ? " \u00B7 " + soldText(d.soldAt) : "");
     who.appendChild(meta);
     if ((d.al || []).length) {
       var pills = document.createElement("div");
@@ -457,12 +469,14 @@
   var dishProtein = document.getElementById("dishProtein");
   var dishAl = document.getElementById("dishAl");
   var dishNsrc = document.getElementById("dishNsrc");
+  var dishSold = document.getElementById("dishSold");
   var dishErr = document.getElementById("dishErr");
   var dishSave = document.getElementById("dishSave");
   var mode = "add";
   var editingKey = null;
   var editingId = null;
   var editingRaw = null;
+  var editingDish = null;
   var lastFocus = null;
 
   function chipsOn(row, sel) {
@@ -558,11 +572,13 @@
       dishProtein.value = "";
       buildAlChips([]);
       dishNsrc.value = "Computed";
+      dishSold.value = "";
     } else {
       sheetTitle.textContent = "Edit dish";
       editingKey = d.key;
       editingId = d.id;
       editingRaw = d.rawCat || null;
+      editingDish = d;
       dishName.value = d.name;
       dishCat.value = d.cat;
       dishPrice.value = d.price;
@@ -570,6 +586,7 @@
       dishProtein.value = d.protein;
       buildAlChips(d.al || []);
       dishNsrc.value = d.nsrc || "Computed";
+      dishSold.value = d.soldAt || "";
     }
     scrim.classList.add("is-open");
     sheet.classList.add("is-open");
@@ -598,12 +615,14 @@
       return (d.name === name || d.key === name) && d.key !== editingKey;
     });
     if (clash) { dishErr.textContent = "That name is already on the board."; return; }
-    if (!(price > 0) || Math.round(price) !== price || price % 5 !== 0) { dishErr.textContent = "Vendors round to fives."; return; }
-    if (!(kcal >= 0) || Math.round(kcal) !== kcal || !(prot >= 0) || Math.round(prot) !== prot) {
+    /* an untouched value is fine as it is, research values are not all round */
+    var was = mode === "edit" ? editingDish : null;
+    if (!(was && was.price === price) && (!(price > 0) || Math.round(price) !== price || price % 5 !== 0)) { dishErr.textContent = "Vendors round to fives."; return; }
+    if (!(was && was.kcal === kcal && was.protein === prot) && (!(kcal >= 0) || Math.round(kcal) !== kcal || !(prot >= 0) || Math.round(prot) !== prot)) {
       dishErr.textContent = "kcal and protein need whole numbers.";
       return;
     }
-    var body = { name: name, cat: cat, price: price, kcal: kcal, protein: prot, allergens: al, source: nsrc };
+    var body = { name: name, cat: cat, price: price, kcal: kcal, protein: prot, allergens: al, source: nsrc, soldAt: dishSold.value };
     dishSave.disabled = true;
     if (mode === "add") {
       api("POST", "/api/admin/dishes", body).then(done);

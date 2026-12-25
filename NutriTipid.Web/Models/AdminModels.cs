@@ -56,6 +56,8 @@ public class DishRequest
     public double? Protein { get; set; }
     public List<string>? Allergens { get; set; }
     public string? Source { get; set; }
+    /// <summary>Canteen, Carinderia or Both. Empty = not recorded.</summary>
+    public string? SoldAt { get; set; }
 }
 
 // ---------- food board, admin side ----------
@@ -80,6 +82,8 @@ public class BoardDish
     public string Source { get; set; } = string.Empty;
     public string Method { get; set; } = string.Empty;
     public bool Active { get; set; }
+    /// <summary>Canteen, Carinderia or Both, null when not recorded.</summary>
+    public string? SoldAt { get; set; }
     public bool Base { get; set; }
 }
 

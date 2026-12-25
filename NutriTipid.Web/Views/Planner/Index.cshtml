@@ -17,6 +17,10 @@
     <div>
       <h1 id="planTitle">Your week.</h1>
       <p class="auth-sub">Seven days around your pesos per day.</p>
+      <div class="week-switch tabular" role="group" aria-label="Week to plan">
+        <button type="button" id="weekThis" aria-pressed="true">This week</button>
+        <button type="button" id="weekNext" aria-pressed="false">Next week</button>
+      </div>
     </div>
     <div class="plan-top-side">
       <div class="profile-chip tabular" id="profileChip"><a href="/profiler">Your profile</a></div>
@@ -55,6 +59,10 @@
           </div>
         </div>
         <p class="form-note is-hidden" id="packedNote"></p>
+        <div class="rebuild-row">
+          <p class="form-note" id="rebuildNote" role="status"></p>
+          <button type="button" class="sheet-btn" id="rebuildBtn">Rebuild the rest</button>
+        </div>
       </div>
       <div class="plan-stack plan-stack-a">
         <div class="panel">
@@ -104,6 +112,11 @@
         </section>
       </div>
     </div>
+    <section class="panel hidden-dishes is-hidden" id="hiddenPanel" aria-labelledby="hiddenTitle">
+      <h2 id="hiddenTitle">Dishes you do not want</h2>
+      <p class="summary-label">Left out of your plans and swap suggestions.</p>
+      <div id="hiddenList" class="dn-block"></div>
+    </section>
     <p style="margin-top:20px"><a href="/dashboard" class="text-link">View full dashboard</a></p>
     <p class="form-note" id="medNote" style="margin-top:20px"></p>
   </div>
@@ -146,7 +159,8 @@
 <script>
 /* The week is built and saved on the server (Services/PlannerEngine.cs holds
    the rules that used to be here): GET /api/planner/current, POST generate,
-   swap and breakfast. This script draws what comes back. The same week is kept
+   swap, breakfast, keep and hide. This script draws what comes back, for this
+   week or next week. This week is also kept
    in localStorage "nutritipid-week" for pages that are still client-side. */
 (function () {
   "use strict";
@@ -156,6 +170,9 @@
   var WEEK_KEY = "nutritipid-week";
   var HOLD_KEY = "nutritipid-week-hold";
   var extraRice = false;
+  /* false = this week, true = next week */
+  var next = false;
+  var hiddenDishes = [];
   try {
     var pf = JSON.parse(localStorage.getItem(PREFS_KEY) || "null");
     if (pf && pf.extraRice === true) extraRice = true;
@@ -184,7 +201,10 @@
     var sw0 = JSON.parse(localStorage.getItem("nutritipid-profile") || "null");
     holdSwitch = !!(sw0 && sw0.holdSwitch);
   } catch (e) {}
-  document.getElementById("planTitle").textContent = "Your week on P" + budget + " a day.";
+  function setTitle() {
+    document.getElementById("planTitle").textContent = (next ? "Next week on P" : "Your week on P") + budget + " a day.";
+  }
+  setTitle();
   var REF = null;
   var week = [];
   var messages = { packed: "", cover: "", fnriScore: 0, fnriWeak: "" };
@@ -258,11 +278,11 @@
     });
   }
   function choices(extra) {
-    var o = { extraRice: extraRice, hold: holdSwitch };
+    var o = { extraRice: extraRice, hold: holdSwitch, next: next };
     Object.keys(extra || {}).forEach(function (k) { o[k] = extra[k]; });
     return o;
   }
-  function query() { return "extraRice=" + extraRice + "&hold=" + holdSwitch; }
+  function query() { return "extraRice=" + extraRice + "&hold=" + holdSwitch + "&next=" + next; }
 
   function apply(data) {
     week = data.days;
@@ -275,10 +295,15 @@
     swapsUsed = data.swapsUsed;
     extraRice = data.extraRice;
     extraBox.checked = extraRice;
-    document.getElementById("planTitle").textContent = "Your week on P" + budget + " a day.";
-    window.NutriTipidPlan = planView;
+    hiddenDishes = data.hidden || [];
+    setTitle();
+    renderHidden();
+    /* the assistant and the other pages always read this week */
+    if (data.next) return;
+    var view = planView();
+    window.NutriTipidPlan = function () { return view; };
     try {
-      localStorage.setItem(WEEK_KEY, JSON.stringify({ planId: data.planId, startDate: data.startDate, endDate: data.endDate, rows: planView() }));
+      localStorage.setItem(WEEK_KEY, JSON.stringify({ planId: data.planId, startDate: data.startDate, endDate: data.endDate, rows: view }));
     } catch (e) {}
   }
 
@@ -338,8 +363,11 @@
     if (sub) r.appendChild(el("p", "meter-cap", sub));
     return r;
   }
+  /* where a dish is sold, only recorded ones have it */
+  function soldText(v) { return v === "Both" ? "Canteen or carinderia" : v; }
   function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
   var LIMIT_TEXT = " mg limit";
+  var busy = false;
 
   /* Render. */
   var tabsEl = document.getElementById("dayTabs");
@@ -347,12 +375,14 @@
   var totalEl = document.getElementById("planTotal");
   var kcalEl = document.getElementById("planKcal");
   var overEl = document.getElementById("planOver");
-  var cur = 3;
+  /* the plan opens on today (Philippine time), next week on Monday */
+  var TODAY = (new Date(Date.now() + 8 * 3600 * 1000).getUTCDay() + 6) % 7;
+  var cur = TODAY;
   DAYS.forEach(function (d, i) {
     var b = document.createElement("button");
     b.className = "day-tab";
     b.setAttribute("role", "tab");
-    b.setAttribute("aria-selected", i === 3 ? "true" : "false");
+    b.setAttribute("aria-selected", i === cur ? "true" : "false");
     b.textContent = d;
     b.addEventListener("click", function () { renderDay(i); });
     tabsEl.appendChild(b);
@@ -400,7 +430,9 @@
           openDish(r.dish, open, idx);
         });
         strong.appendChild(open);
-        note.textContent = fmt1(r.dish.protein) + " g protein · " + fmt(r.dish.sodium) + " mg sodium" + (r.swapped ? " · swapped" : "");
+        note.textContent = fmt1(r.dish.protein) + " g protein · " + fmt(r.dish.sodium) + " mg sodium" +
+          (r.dish.soldAt ? " · " + soldText(r.dish.soldAt).toLowerCase() : "") +
+          (r.swapped ? " · swapped" : "") + (r.confirmed ? " · eaten" : "");
       }
       who.appendChild(strong); who.appendChild(note);
       if (extra) who.appendChild(extra);
@@ -412,6 +444,15 @@
       kk.textContent = fmt(r.dish.kcal) + " kcal";
       nums.appendChild(pb); nums.appendChild(kk);
       div.appendChild(tw); div.appendChild(who); div.appendChild(nums);
+      var acts = el("div", "meal-acts");
+      if (r.open && !r.packed) {
+        var keep = el("button", "sheet-btn keep-btn", r.kept ? "Kept" : "Keep");
+        keep.type = "button";
+        keep.setAttribute("aria-pressed", String(r.kept));
+        keep.setAttribute("aria-label", "Keep " + DAYS[cur] + " " + r.slot.toLowerCase() + " when the week is rebuilt: " + r.dish.name);
+        keep.addEventListener("click", function () { toggleKeep(idx, !r.kept); });
+        acts.appendChild(keep);
+      }
       if (idx === 0) {
         var claim = document.createElement("button");
         claim.type = "button";
@@ -433,14 +474,15 @@
             });
           });
         })(cur);
-        div.appendChild(claim);
+        acts.appendChild(claim);
       } else if (!r.packed) {
         var sw = el("button", "sheet-btn", "Swap");
         sw.type = "button";
         sw.setAttribute("aria-label", "Swap " + DAYS[cur] + " " + r.slot.toLowerCase() + ": " + r.dish.name);
         sw.addEventListener("click", function () { openSwap(idx, sw); });
-        div.appendChild(sw);
+        acts.appendChild(sw);
       }
+      if (acts.children.length) div.appendChild(acts);
       mealsEl.appendChild(div);
     });
     var t = totals(rows);
@@ -465,6 +507,105 @@
     n.textContent = messages.packed;
     n.classList.toggle("is-hidden", !messages.packed);
   }
+  function toggleKeep(slot, on) {
+    if (busy) return;
+    busy = true;
+    var day = cur;
+    api("POST", "/api/planner/keep", choices({ day: day, slot: slot, keep: on })).then(function (res) {
+      busy = false;
+      if (!res.ok) { showError(res.message); return; }
+      apply(res.data);
+      renderDay(day);
+      var back = mealsEl.children[slot];
+      var kb = back && back.querySelector(".keep-btn");
+      if (kb) kb.focus();
+    });
+  }
+
+  /* Rebuild: every meal still to come that is not kept or eaten. */
+  var rebuildBtn = document.getElementById("rebuildBtn");
+  var rebuildNote = document.getElementById("rebuildNote");
+  var REBUILD_TEXT = "Rebuilding changes the meals still to come. Kept and eaten meals stay.";
+  rebuildNote.textContent = REBUILD_TEXT;
+  rebuildBtn.addEventListener("click", function () {
+    if (busy) return;
+    var before = JSON.stringify(week);
+    busy = true;
+    rebuildBtn.disabled = true;
+    rebuildBtn.textContent = "Rebuilding...";
+    generate({ fromHome: packedDay, fresh: true }).then(function (res) {
+      busy = false;
+      rebuildBtn.disabled = false;
+      rebuildBtn.textContent = "Rebuild the rest";
+      if (!res.ok) { rebuildNote.textContent = res.message || GENERIC; return; }
+      rebuildNote.textContent = JSON.stringify(week) === before
+        ? "Nothing changed: no other meals fit your budget, allergies and kept meals."
+        : "Rebuilt. " + REBUILD_TEXT;
+      renderDay(cur);
+      renderWeek();
+    });
+  });
+
+  /* "Do not suggest this again" and the list that takes it back. */
+  function hideDish(foodId, on, name) {
+    if (busy) return;
+    busy = true;
+    api("POST", "/api/planner/hide", choices({ foodId: foodId, hide: on })).then(function (res) {
+      if (res.ok && !res.data) return loadWeek().then(function (r) { return r.ok ? { ok: true } : r; });
+      if (res.ok) apply(res.data);
+      return res;
+    }).then(function (res) {
+      busy = false;
+      if (!res.ok) { showError(res.message); return; }
+      rebuildNote.textContent = on
+        ? name + " is out of your plans. Meals still to come that used it were replaced."
+        : name + " can be planned again.";
+      renderDay(cur);
+      renderWeek();
+    });
+  }
+  function renderHidden() {
+    var host = document.getElementById("hiddenList");
+    clear(host);
+    document.getElementById("hiddenPanel").classList.toggle("is-hidden", !hiddenDishes.length);
+    hiddenDishes.forEach(function (d) {
+      var r = el("div", "nl-row hidden-row");
+      r.appendChild(el("span", "nl-k", d.name));
+      var b = el("button", "sheet-btn", "Allow again");
+      b.type = "button";
+      b.setAttribute("aria-label", "Allow " + d.name + " again");
+      b.addEventListener("click", function () { hideDish(d.foodId, false, d.name); });
+      r.appendChild(b);
+      host.appendChild(r);
+    });
+  }
+
+  /* This week or next week. */
+  var weekThis = document.getElementById("weekThis");
+  var weekNext = document.getElementById("weekNext");
+  function setNext(on) {
+    next = on;
+    weekThis.setAttribute("aria-pressed", String(!on));
+    weekNext.setAttribute("aria-pressed", String(on));
+  }
+  function showWeek(on) {
+    if (busy || on === next) return;
+    busy = true;
+    setNext(on);
+    rebuildNote.textContent = on ? "Reading next week..." : "Reading this week...";
+    loadWeek().then(function (res) {
+      busy = false;
+      if (!res.ok) { setNext(!on); rebuildNote.textContent = res.message || GENERIC; return; }
+      rebuildNote.textContent = on
+        ? "This plan starts on Monday. " + REBUILD_TEXT
+        : REBUILD_TEXT;
+      renderDay(on ? 0 : TODAY);
+      renderWeek();
+    });
+  }
+  weekThis.addEventListener("click", function () { showWeek(false); });
+  weekNext.addEventListener("click", function () { showWeek(true); });
+
   function showError(text) {
     var n = document.getElementById("packedNote");
     n.textContent = text || GENERIC;
@@ -601,7 +742,6 @@
   var coverNote = document.getElementById("coverNote");
   var extraWrap = document.getElementById("extraWrap");
   var extraBox = document.getElementById("extraRice");
-  var busy = false;
   extraBox.checked = extraRice;
   function updateCover() {
     var short = !!messages.cover;
@@ -648,7 +788,7 @@
       }
       solving.classList.add("is-hidden");
       planBody.classList.remove("is-hidden");
-      renderDay(3);
+      renderDay(cur);
       renderWeek();
     });
   }
@@ -709,6 +849,15 @@
       if (sv) pr.appendChild(el("p", "meter-cap", sv));
       dishBody.appendChild(pr);
     });
+    if (m.soldAt) {
+      var soldRow = el("div", "nl-row");
+      var soldTop = el("div", "nl-top");
+      soldTop.appendChild(el("span", "nl-k", "Sold at"));
+      soldTop.appendChild(el("span", "dots"));
+      soldTop.appendChild(el("b", "nl-v", soldText(m.soldAt)));
+      soldRow.appendChild(soldTop);
+      dishBody.appendChild(soldRow);
+    }
     dishBody.appendChild(el("h3", "dn-h", multi ? "Meal total" : "Nutrients per serving"));
     dishBody.appendChild(el("p", "meter-cap dn-sub", "Percent of your day. Sodium is percent of your daily limit."));
     nutRows(m, dishBody);
@@ -736,6 +885,17 @@
       sw.type = "button";
       sw.addEventListener("click", function () { var f = dishFocus; closeDish(false); openSwap(slot, f); });
       dishActions.appendChild(sw);
+    }
+    if (m.foodId) {
+      var no = el("button", "sheet-btn", "Do not suggest this again");
+      no.type = "button";
+      no.addEventListener("click", function () {
+        dishFocus = null;
+        closeDish(false);
+        closeSwap(false);
+        hideDish(m.foodId, true, m.base ? m.base.name : m.name);
+      });
+      dishActions.appendChild(no);
     }
     dishSheet.classList.add("is-open");
     dishScrim.classList.add("is-open");
@@ -765,7 +925,7 @@
   var swapTitle = document.getElementById("swapTitle");
   var swapClose = document.getElementById("swapClose");
   var swapsUsed = 0;
-  var swapCtx = { day: 3, slot: 1 };
+  var swapCtx = { day: cur, slot: 1 };
   var swapSeq = 0;
   var lastFocus = null;
   function openSwap(slot, opener) {

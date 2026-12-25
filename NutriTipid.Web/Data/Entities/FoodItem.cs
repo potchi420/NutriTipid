@@ -29,6 +29,9 @@ public class FoodItem
     /// <summary>Null for board dishes. Set for a student's own food: private to that student, never on the board or in the planner.
     /// IsActive = false then means the student removed it from their foods (old intake rows still point at it).</summary>
     public int? OwnerUserId { get; set; }
+    /// <summary>Where the dish is sold: Canteen, Carinderia or Both. Null until an admin records it.</summary>
+    [MaxLength(20)]
+    public string? SoldAt { get; set; }
 
     public FoodCategory Category { get; set; } = null!;
     public FoodSource Source { get; set; } = null!;

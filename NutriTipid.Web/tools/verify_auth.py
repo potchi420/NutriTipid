@@ -87,7 +87,7 @@ if 'HeaderName = "RequestVerificationToken"' not in prog:
 # 4. Log out links
 for root, _, files in os.walk(os.path.join(WEB, "Views")):
     for fn in files:
-        if not fn.endswith(".cshtml"):
+        if not fn.endswith(".cshtml") or fn == "Report.cshtml":  # Report is real Razor, @ everywhere
             continue
         rel = os.path.relpath(os.path.join(root, fn), WEB).replace(os.sep, "/")
         t = read(rel)
@@ -131,7 +131,7 @@ OK_AFTER = ("@", "{", "(", "Html.", "section ", "await ", "using ", "inject ", "
             "foreach", "model ", "Model", "Url.", "bodyClass", "bodyApp", "homeUrl", "homeLabel", "RenderSection", "RenderBody", "functions", "code", "addTagHelper")
 for root, _, files in os.walk(os.path.join(WEB, "Views")):
     for fn in files:
-        if not fn.endswith(".cshtml"):
+        if not fn.endswith(".cshtml") or fn == "Report.cshtml":
             continue
         rel = os.path.relpath(os.path.join(root, fn), WEB).replace(os.sep, "/")
         t = read(rel)

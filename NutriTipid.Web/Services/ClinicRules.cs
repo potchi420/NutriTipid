@@ -9,6 +9,7 @@ public static class ClinicRules
     public const string BlockedMessage = "Consent not on record, access blocked.";
     public const string NoRecordMessage = "No student record matches that link.";
     public const string ViewAction = "view dashboard";
+    public const string ReportAction = "view weekly report";
 
     private static readonly string[] Colors =
     {

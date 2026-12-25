@@ -181,6 +181,13 @@ public static class BoardRules
         return sourceName == "PhilFCT" || sourceName == "FNRI" || sourceName == "USDA" ? sourceName : null;
     }
 
+    /// <summary>FoodItem.SoldAt values. Empty means not recorded.</summary>
+    public static readonly string[] Sellers = { "Canteen", "Carinderia", "Both" };
+
+    public static string? Seller(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    public static bool SellerOk(string? value) => Seller(value) is not { } v || Sellers.Contains(v);
+
     /// <summary>
     /// FoodSource name and DataMethod for the sheet's "Nutrient source". A table source is Direct data; "Computed" (the
     /// default, a computed estimate with no table behind it) is stored as the dictionary's Surveyed source with method Estimate.

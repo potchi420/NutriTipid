@@ -1,6 +1,8 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using NutriTipid.Web.Data.Entities;
+using NutriTipid.Web.Models;
+using NutriTipid.Web.Services;
 
 namespace NutriTipid.Web.Data;
 
@@ -44,6 +46,8 @@ public static class DbSeeder
                     }
                 }
             }
+
+            await ApplyHealthRuleAsync(db, services.GetRequiredService<NutritionService>(), logger);
 
             var password = services.GetRequiredService<IConfiguration>()[DevPasswordKey];
             if (string.IsNullOrWhiteSpace(password))
@@ -101,6 +105,42 @@ public static class DbSeeder
         {
             // Most likely the tables do not exist yet because the migration has not been applied.
             logger.LogWarning(ex, "Database seeding skipped. Have you run 'dotnet ef database update'?");
+        }
+    }
+
+    /// <summary>
+    /// Profiles saved before the health rule can still have a calorie cut that their condition rules out. Recompute the
+    /// goal and the target and archive the plans built on the old one. Changes nothing once every row follows the rule.
+    /// </summary>
+    private static async Task ApplyHealthRuleAsync(AppDbContext db, NutritionService nutrition, ILogger logger)
+    {
+        var profiles = await db.UserProfiles
+            .Include(p => p.ActivityLevel)
+            .Include(p => p.HealthConditions).ThenInclude(c => c.Condition)
+            .Include(p => p.Allergies).ThenInclude(a => a.Allergy)
+            .AsSplitQuery()
+            .ToListAsync();
+        var changed = 0;
+        foreach (var p in profiles)
+        {
+            var dto = ProfileMapper.ToDto(p);
+            var input = new ProfileInput(Age: p.Age, Sex: dto.Sex, Weight: (double)p.WeightKg, Height: (double)p.HeightCm,
+                Activity: dto.Activity, Goal: dto.Goal, TargetKg: dto.TargetKg ?? double.NaN, Conditions: dto.Conditions);
+            var goal = nutrition.HealthGoal(input, dto.Goal);
+            if (goal == null || goal == dto.Goal) continue;
+            p.CalorieGoal = ProfileMapper.GoalToDb(goal);
+            p.CalorieTarget = nutrition.KcalTarget(input with { Goal = goal });
+            if (goal == "hold") p.TargetKg = p.WeightKg;
+            foreach (var plan in await db.MealPlans.Where(x => x.UserId == p.UserId && x.Status == "Active").ToListAsync())
+            {
+                plan.Status = "Archived";
+            }
+            changed++;
+        }
+        if (changed > 0)
+        {
+            await db.SaveChangesAsync();
+            logger.LogInformation("Health rule applied to {Count} saved profile(s).", changed);
         }
     }
 

@@ -26,6 +26,16 @@
 .progress-grid > .sum-panel {
   grid-column: 1 / -1;
 }
+.sum-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 20px;
+  flex-wrap: wrap;
+}
+.sum-top .text-link {
+  font-size: 14px;
+}
 .side-stack {
   display: grid;
   gap: 24px;

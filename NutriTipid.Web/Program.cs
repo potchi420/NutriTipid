@@ -14,6 +14,7 @@ builder.Services.AddSingleton<ProgressService>();
 builder.Services.AddScoped<StatsService>();
 builder.Services.AddScoped<IntakeService>();
 builder.Services.AddScoped<WeighInService>();
+builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<ClinicService>();
 builder.Services.AddScoped<AccountAdminService>();
 builder.Services.AddRouting(options => options.LowercaseUrls = true);
@@ -89,6 +90,10 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
+
+// A page that does not exist gets our own page. The JSON API keeps its bare status codes.
+app.UseWhen(context => !context.Request.Path.StartsWithSegments("/api"),
+    branch => branch.UseStatusCodePagesWithReExecute("/not-found"));
 
 app.UseRouting();
 
