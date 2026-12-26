@@ -10,6 +10,10 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton<NutritionService>();
 builder.Services.AddScoped<FoodBoardService>();
 builder.Services.AddScoped<PlannerService>();
+builder.Services.Configure<OptimizerOptions>(builder.Configuration.GetSection("Optimizer"));
+builder.Services.AddSingleton<OptimizerState>();
+builder.Services.AddHttpClient<OptimizerClient>()
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(2) });
 builder.Services.AddSingleton<ProgressService>();
 builder.Services.AddScoped<StatsService>();
 builder.Services.AddScoped<IntakeService>();

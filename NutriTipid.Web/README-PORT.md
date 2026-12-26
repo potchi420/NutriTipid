@@ -294,3 +294,17 @@ Checks: python3 tools/verify_step7.py. Tests: tests/NutriTipid.Tests/StatsRulesT
   | POST `/api/admin/dishes/{id}/reports/clear` | the admin has seen to a report |
 
 Tests: `tests/NutriTipid.Tests/CorePlanningTests.cs`.
+
+## Step 10: Flask optimizer
+
+- The service is in `NutriTipid.Optimizer/` (see its README). Start it with `run.bat`, port 5001.
+- `PlannerService` asks it first for a new week, a rebuilt day and the swap order. `OptimizerClient` answers null when it is off,
+  slow (8 s) or wrong, and `PlannerEngine` (C#) does the work instead. After a failed call it is left alone for 30 seconds.
+- `PlannerEngine.Optimizer.cs` builds the request from the dishes the student may have and checks every answer against the budget,
+  allergens and variety rules. A plan that breaks one is thrown away.
+- `MealPlan.Solver` and `SolveMs` record who built each plan. The admin console shows if the service is running
+  (GET `/api/admin/optimizer`).
+- Swaps show the best 5 (was 3).
+- Settings: the `Optimizer` section of appsettings.json. `Optimizer:Key` belongs in user secrets.
+
+Tests: `tests/NutriTipid.Tests/OptimizerTests.cs` and `NutriTipid.Optimizer/test_optimizer.py`.

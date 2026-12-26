@@ -252,7 +252,7 @@ public static class PlannerDishes
 /// Added since: PlannerOptions, meals that stay in place while the rest is rebuilt (Rebuild), and four times the
 /// weight on iron for anemia. Without those the result is the script's.
 /// </summary>
-public class PlannerEngine
+public partial class PlannerEngine
 {
     public static readonly string[] Days = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
     public static readonly string[] Meals = { "Breakfast", "Lunch", "Dinner", "Snack", "Snack" };
@@ -894,7 +894,36 @@ public class PlannerEngine
     // ---------- swap ----------
 
     /// <summary>openSwap: the three best safe meals for the slot, then the three best blocked ones with their reason.</summary>
-    public List<PlannerCandidate> SwapCandidates(List<PlannerRow>[] week, int di, int slot, bool packedDay)
+    public List<PlannerCandidate> SwapCandidates(List<PlannerRow>[] week, int di, int slot, bool packedDay, int take = 3,
+        IReadOnlyList<RankedDish>? ranked = null)
+    {
+        var current = week[di][slot].Meal;
+        var order = Comparer<(PlannerMeal Meal, double Score)>.Create((x, y) =>
+        {
+            var v = y.Score - x.Score;
+            if (v < 0) return -1;
+            if (v > 0) return 1;
+            return string.CompareOrdinal(x.Meal.Name, y.Meal.Name);
+        });
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var all = SwapPool(week, di, slot, packedDay)
+            .OrderBy(x => x, order)
+            .Select(x => x.Meal)
+            .Where(m => seen.Add(m.Key ?? m.Name))
+            .ToList();
+        var ok = ranked == null ? all.Where(Ok).Take(take).ToList()
+            : ranked.Select(x => FindMeal(slot, x.Id, x.Cups)).Where(m => m != null && Ok(m)).Select(m => m!).Take(take).ToList();
+        return ok.Concat(all.Where(m => !Ok(m)).Take(3))
+            .Select(m =>
+            {
+                var bad = ConflictsOf(m);
+                return new PlannerCandidate(m, bad.Count > 0, bad.Count > 0 ? _nutrition.AllergenReason(bad) : CompareText(current, m));
+            })
+            .ToList();
+    }
+
+    /// <summary>Every meal that could take the slot, with the score of the day it would make.</summary>
+    private IEnumerable<(PlannerMeal Meal, double Score)> SwapPool(List<PlannerRow>[] week, int di, int slot, bool packedDay)
     {
         var rows = week[di];
         var current = rows[slot].Meal;
@@ -904,28 +933,9 @@ public class PlannerEngine
             var day = rows.Select((r, s) => s == slot ? m : r.Meal).ToArray();
             return DayEval(day, day.Length, packedDay, used, Math.Max(1, BudgetOn(di)));
         }
-        var order = Comparer<(PlannerMeal Meal, double Score)>.Create((x, y) =>
-        {
-            var v = y.Score - x.Score;
-            if (v < 0) return -1;
-            if (v > 0) return 1;
-            return string.CompareOrdinal(x.Meal.Name, y.Meal.Name);
-        });
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        var all = PoolFor(slot)
+        return PoolFor(slot)
             .Where(m => m.Name != current.Name && !IsUnavailable(di, m.Main!.FoodId))
-            .Select(m => (Meal: m, Score: Score(m)))
-            .OrderBy(x => x, order)
-            .Select(x => x.Meal)
-            .Where(m => seen.Add(m.Key ?? m.Name))
-            .ToList();
-        return all.Where(Ok).Take(3).Concat(all.Where(m => !Ok(m)).Take(3))
-            .Select(m =>
-            {
-                var bad = ConflictsOf(m);
-                return new PlannerCandidate(m, bad.Count > 0, bad.Count > 0 ? _nutrition.AllergenReason(bad) : CompareText(current, m));
-            })
-            .ToList();
+            .Select(m => (Meal: m, Score: Score(m)));
     }
 
     private static string Text(double v) => v.ToString(CultureInfo.InvariantCulture);

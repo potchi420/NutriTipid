@@ -15,6 +15,7 @@
     <div>
       <h1>Console.</h1>
       <p class="auth-sub">Accounts, deactivation, and the audit trails.</p>
+      <p class="diary-note" id="optLine" role="status"></p>
     </div>
     <div class="board-search">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -156,6 +157,19 @@
       });
     }
     return res;
+  }
+  /* the Flask service that builds the plans */
+  function loadOptimizer() {
+    return api("GET", "/api/admin/optimizer").then(function (res) {
+      if (!res.ok || !res.data) return;
+      var d = res.data;
+      var total = d.milp + d.local;
+      document.getElementById("optLine").textContent =
+        (d.online ? "Meal optimizer is running."
+          : d.enabled ? "Meal optimizer is not running, the built-in planner makes the plans." : "Meal optimizer is turned off, the built-in planner makes the plans.") +
+        (total ? " Last seven days: " + d.milp + " of " + total + (total === 1 ? " plan" : " plans") + " by the optimizer" +
+          (d.seconds !== null ? ", " + d.seconds + " s each" : "") + "." : "");
+    });
   }
   function loadAccounts() {
     return api("GET", "/api/admin/accounts").then(function (res) {
@@ -489,6 +503,7 @@
     if (userSheet.classList.contains("is-open")) closeEdit();
     if (delSheet.classList.contains("is-open")) closeDelete();
   });
+  loadOptimizer();
   loadAccounts();
   loadLogs();
 })();

@@ -150,3 +150,11 @@ The app fails on food and plan queries until it is applied. Stop the app, then f
 
 On the next start `DbSeeder` also applies the health rule once to saved profiles: a student with diabetes or anemia who still
 had a calorie cut is moved to maintenance, an underweight student to gaining.
+
+## Step 10 migration (required)
+
+Adds `MealPlan.Solver` (MILP or Local) and `MealPlan.SolveMs`, so the console can show who built the plans. Stop the app, then
+from the NutriTipid.Web folder:
+
+    dotnet ef migrations add AddPlanSolver
+    dotnet ef database update

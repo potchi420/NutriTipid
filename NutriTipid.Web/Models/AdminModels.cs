@@ -107,6 +107,17 @@ public class BoardAllergen
     public bool Used { get; set; }
 }
 
+/// <summary>The optimizer as the console shows it: is it up, and who built the plans of the last seven days.</summary>
+public class OptimizerStatus
+{
+    public bool Enabled { get; set; }
+    public bool Online { get; set; }
+    public int Milp { get; set; }
+    public int Local { get; set; }
+    /// <summary>Average seconds per plan, null without one.</summary>
+    public double? Seconds { get; set; }
+}
+
 /// <summary>A dish students could not buy, over the last seven days. No names, only how many students.</summary>
 public class BoardReport
 {

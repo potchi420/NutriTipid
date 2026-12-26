@@ -29,6 +29,10 @@ public class PlannerService
     private const string RiceMessage = "Plain rice is part of every ulam meal, so it cannot be hidden.";
     private static readonly int PlainRiceId = FoodSeed.FoodItems.First(f => f.Name == PlannerDishes.PlainRice).FoodId;
     private const int MaxTodayBudget = 1000;
+    public const string MilpSolver = "MILP";
+    public const string LocalSolver = "Local";
+    /// <summary>Swaps offered, best first (paper, Module 5).</summary>
+    private const int SwapCount = 5;
     private const string LockedMessage = "That meal is already in the past or marked as eaten.";
     private const string GoneMessage = "That dish is no longer on the board.";
     private const string NoPlanMessage = "Your plan changed. Reload the page to see the new one.";
@@ -37,8 +41,14 @@ public class PlannerService
     private readonly FoodBoardService _board;
     private readonly NutritionService _nutrition;
 
-    public PlannerService(AppDbContext db, FoodBoardService board, NutritionService nutrition)
+    private readonly OptimizerClient _optimizer;
+    private readonly ILogger<PlannerService> _logger;
+
+    public PlannerService(AppDbContext db, FoodBoardService board, NutritionService nutrition, OptimizerClient optimizer,
+        ILogger<PlannerService> logger)
     {
+        _optimizer = optimizer;
+        _logger = logger;
         _db = db;
         _board = board;
         _nutrition = nutrition;
@@ -109,14 +119,30 @@ public class PlannerService
         if (restored == null || !CanSwap(restored, day, slot)) return null;
 
         var used = plan.Details.Sum(d => d.Swaps.Count);
+        var home = restored.FromHome[day];
+        var ranked = await _optimizer.RankAsync(loaded.Engine.RankSwap(restored.Week, day, slot, home, await LikedAsync(userId), SwapCount));
         return new SwapOptionsDto
         {
-            Candidates = loaded.Engine.SwapCandidates(restored.Week, day, slot, restored.FromHome[day])
+            Candidates = loaded.Engine.SwapCandidates(restored.Week, day, slot, home, SwapCount, ranked)
                 .Select(c => new CandidateDto { Dish = ToMeal(c.Meal), Blocked = c.Blocked, Reason = c.Reason })
                 .ToList(),
-            Note = "Ranked by how much each one improves the day's nutrition for the money. Tap a name for the full nutrient list." +
+            Note = (ranked != null
+                    ? "Ranked by the day's nutrition for the money, then by how close it is to this meal and to what you usually eat."
+                    : "Ranked by how much each one improves the day's nutrition for the money.") + " Tap a name for the full nutrient list." +
                 (used > 0 ? " " + used.ToString(CultureInfo.InvariantCulture) + " accepted this week." : string.Empty),
         };
+    }
+
+    /// <summary>What the ranker takes as the student's taste: dishes eaten or swapped to in the last 60 days.</summary>
+    private async Task<List<int>> LikedAsync(int userId)
+    {
+        var day = Today().AddDays(-60);
+        var since = DateTime.UtcNow.AddDays(-60);
+        var eaten = await _db.IntakeLogs.AsNoTracking().Where(l => l.UserId == userId && l.LogDate >= day)
+            .Select(l => l.FoodId).Distinct().ToListAsync();
+        var swapped = await _db.SwapHistories.AsNoTracking().Where(x => x.UserId == userId && x.Accepted && x.CreatedAt >= since)
+            .Select(x => x.SuggestedFoodId).Distinct().ToListAsync();
+        return eaten.Union(swapped).ToList();
     }
 
     // ---------- writes ----------
@@ -151,7 +177,11 @@ public class PlannerService
             // a campus breakfast that stays keeps the day's setting
             if (stay[day][0] != null) fromHome[day] = before.FromHome[day];
         }
-        var week = engine.Rebuild(stay, fromHome);
+        // the Flask optimizer first, the C# planner when it is off or its answer breaks a rule
+        var answer = stay.Any(d => d.Take(4).Any(m => m == null)) ? await _optimizer.OptimizeAsync(engine.OptimizeWeek(stay, fromHome)) : null;
+        var solved = engine.ReadWeek(answer, stay);
+        if (answer != null && solved == null) _logger.LogWarning("The optimizer's week broke a rule, the C# planner built it instead.");
+        var week = solved ?? engine.Rebuild(stay, fromHome);
 
         var thisWeek = Monday(Today());
         var old = await _db.MealPlans
@@ -170,6 +200,8 @@ public class PlannerService
             Status = ActiveStatus,
             CreatedAt = DateTime.UtcNow,
             ExtraRice = engine.ExtraRice,
+            Solver = solved != null ? MilpSolver : LocalSolver,
+            SolveMs = solved != null ? answer!.Ms : null,
         };
         for (var day = 0; day < 7; day++)
         {
@@ -500,7 +532,10 @@ public class PlannerService
         bool oneSnack = false)
     {
         var before = restored.Week[day];
-        var rows = loaded.Engine.RebuildDay(restored.Week, day, restored.FromHome[day], stay, oneSnack);
+        var home = restored.FromHome[day];
+        var answer = await _optimizer.OptimizeAsync(loaded.Engine.OptimizeOneDay(restored.Week, day, home, stay, oneSnack));
+        var rows = loaded.Engine.ReadOneDay(answer, restored.Week, day, stay)
+            ?? loaded.Engine.RebuildDay(restored.Week, day, home, stay, oneSnack);
         // snacks are told apart by row order only, so they are written in slot order over the rows already there
         for (var slot = rows.Count; slot < before.Count; slot++) RemoveSlot(plan, day, rows.Count, loaded.Engine);
         for (var slot = 0; slot < rows.Count; slot++)

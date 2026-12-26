@@ -18,6 +18,11 @@ public class MealPlan
     public DateTime CreatedAt { get; set; }
     /// <summary>Built with up to 3 cups of rice per meal.</summary>
     public bool ExtraRice { get; set; }
+    /// <summary>MILP = the Flask optimizer, Local = the C# planner. Null for plans made before this was recorded.</summary>
+    [MaxLength(10)]
+    public string? Solver { get; set; }
+    /// <summary>How long the optimizer worked on the week, in milliseconds.</summary>
+    public int? SolveMs { get; set; }
 
     public AppUser User { get; set; } = null!;
     public ICollection<MealPlanDetail> Details { get; set; } = new List<MealPlanDetail>();

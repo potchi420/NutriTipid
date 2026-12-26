@@ -18,9 +18,11 @@ public class AdminController : Controller
     private readonly UserManager<AppUser> _users;
     private readonly FoodBoardService _board;
     private readonly AccountAdminService _accounts;
+    private readonly OptimizerClient _optimizer;
 
-    public AdminController(UserManager<AppUser> users, FoodBoardService board, AccountAdminService accounts)
+    public AdminController(UserManager<AppUser> users, FoodBoardService board, AccountAdminService accounts, OptimizerClient optimizer)
     {
+        _optimizer = optimizer;
         _users = users;
         _board = board;
         _accounts = accounts;
@@ -36,6 +38,16 @@ public class AdminController : Controller
     public IActionResult Console()
     {
         return View();
+    }
+
+    /// <summary>Is the Flask optimizer up, and who built the plans of the last seven days.</summary>
+    [HttpGet("api/admin/optimizer")]
+    public async Task<IActionResult> Optimizer()
+    {
+        var status = await _accounts.PlanStatsAsync();
+        status.Enabled = _optimizer.Enabled;
+        status.Online = await _optimizer.OnlineAsync();
+        return Json(ApiResult.Success(string.Empty, status));
     }
 
     [HttpGet("admin/users")]

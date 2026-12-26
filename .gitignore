@@ -17,3 +17,7 @@ TestResults/
 *.trx
 NutriTipid.Web/tools/verify_*.py
 NutriTipid.Web/tools/apply_*.py
+
+# Python (NutriTipid.Optimizer)
+.venv/
+__pycache__/

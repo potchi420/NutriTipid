@@ -24,6 +24,21 @@ public class AccountAdminService
         _users = users;
     }
 
+    /// <summary>Plans of the last seven days by who built them, and how long the optimizer took.</summary>
+    public async Task<OptimizerStatus> PlanStatsAsync()
+    {
+        var since = DateTime.UtcNow.AddDays(-7);
+        var rows = await _db.MealPlans.AsNoTracking().Where(p => p.CreatedAt >= since && p.Solver != null)
+            .Select(p => new { p.Solver, p.SolveMs }).ToListAsync();
+        var times = rows.Where(r => r.SolveMs != null).Select(r => r.SolveMs!.Value).ToList();
+        return new OptimizerStatus
+        {
+            Milp = rows.Count(r => r.Solver == PlannerService.MilpSolver),
+            Local = rows.Count(r => r.Solver == PlannerService.LocalSolver),
+            Seconds = times.Count > 0 ? Math.Round(times.Average() / 1000, 1) : null,
+        };
+    }
+
     /// <summary>All accounts (removed ones flagged, the console hides them) filtered by the search text, oldest first.</summary>
     public async Task<List<AccountRow>> ListAsync(string? query, int actorId)
     {

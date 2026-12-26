@@ -698,7 +698,7 @@
     if (busy || on === next) return;
     busy = true;
     setNext(on);
-    rebuildNote.textContent = on ? "Reading next week..." : "Reading this week...";
+    rebuildNote.textContent = on ? "Getting next week's plan, this can take a few seconds..." : "Reading this week...";
     loadWeek().then(function (res) {
       busy = false;
       if (!res.ok) { setNext(!on); rebuildNote.textContent = res.message || GENERIC; return; }
