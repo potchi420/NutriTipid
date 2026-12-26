@@ -75,6 +75,16 @@
   </div>
   <div class="dish-2col">
     <div>
+      <label class="auth-label" for="dishServing">One serving is</label>
+      <input id="dishServing" class="auth-input" type="text" maxlength="80" placeholder="1 cup, 1 piece">
+    </div>
+    <div>
+      <label class="auth-label" for="dishGrams">Serving weight, grams</label>
+      <input id="dishGrams" class="auth-input tabular" type="number" min="0" max="2000" step="any" inputmode="decimal">
+    </div>
+  </div>
+  <div class="dish-2col">
+    <div>
       <label class="auth-label" for="dishKcal">kcal per serving</label>
       <input id="dishKcal" class="auth-input tabular" type="number" min="0" inputmode="numeric">
     </div>
@@ -255,6 +265,7 @@
         rawCat: d.rawCat,
         al: d.al || [],
         nsrc: d.nsrc || null,
+        serving: d.serving || "", grams: d.grams,
         carbs: d.carbs, fat: d.fat, sodium: d.sodium, iron: d.iron, vitA: d.vitA, vitC: d.vitC,
         soldAt: d.soldAt || "",
         active: d.active,
@@ -546,9 +557,10 @@
   var dishPrice = document.getElementById("dishPrice");
   var dishKcal = document.getElementById("dishKcal");
   var dishProtein = document.getElementById("dishProtein");
-  /* the six optional nutrients, blank = not known */
-  var OTHER = [["carbs", "dishCarbs"], ["fat", "dishFat"], ["sodium", "dishSodium"], ["iron", "dishIron"], ["vitA", "dishVitA"], ["vitC", "dishVitC"]];
+  /* the serving weight and the six optional nutrients, blank = not known */
+  var OTHER = [["grams", "dishGrams"], ["carbs", "dishCarbs"], ["fat", "dishFat"], ["sodium", "dishSodium"], ["iron", "dishIron"], ["vitA", "dishVitA"], ["vitC", "dishVitC"]];
   function fillOther(d) {
+    document.getElementById("dishServing").value = d ? d.serving : "";
     OTHER.forEach(function (o) {
       var v = d ? d[o[0]] : null;
       document.getElementById(o[1]).value = typeof v === "number" ? v : "";
@@ -712,6 +724,7 @@
       return;
     }
     var body = { name: name, cat: cat, price: price, kcal: kcal, protein: prot, allergens: al, source: nsrc, soldAt: dishSold.value };
+    body.serving = document.getElementById("dishServing").value.trim();
     var badOther = OTHER.some(function (o) {
       var input = document.getElementById(o[1]);
       var t = input.value.trim();
@@ -720,7 +733,7 @@
       body[o[0]] = t === "" ? null : Number(t);
       return false;
     });
-    if (badOther) { dishErr.textContent = "Use zero or more, or leave a nutrient blank when it is not known."; return; }
+    if (badOther) { dishErr.textContent = "Use zero or more, or leave a value blank when it is not known."; return; }
     dishSave.disabled = true;
     if (mode === "add") {
       api("POST", "/api/admin/dishes", body).then(done);

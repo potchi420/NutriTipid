@@ -194,6 +194,18 @@ public static class BoardRules
         return null;
     }
 
+    public const int ServingLength = 80;
+
+    public static string? Serving(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>Both are optional. Grams must be a sensible weight when given.</summary>
+    public static string? ServingError(string? serving, double? grams)
+    {
+        if ((Serving(serving)?.Length ?? 0) > ServingLength) return "Keep the serving under " + (ServingLength + 1) + " characters.";
+        if (grams is { } g && (double.IsNaN(g) || g < 0 || g > 2000)) return "Use a serving weight from 0 to 2,000 grams, or leave it blank.";
+        return null;
+    }
+
     /// <summary>FoodItem.SoldAt values. Empty means not recorded.</summary>
     public static readonly string[] Sellers = { "Canteen", "Carinderia", "Both" };
 

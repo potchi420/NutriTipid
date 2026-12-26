@@ -12,7 +12,12 @@
     return null;
   }
 
-  /* the health rule (see NutritionService.HealthGoal). diabetes: no cut and
+  /* conditions that need a diet from a professional */
+  var THERAPEUTIC = ["Diabetes", "Kidney disease", "Heart disease", "Fatty liver", "Another serious illness"];
+  function therapeutic(p) {
+    return THERAPEUTIC.filter(function (c) { return hasCondition(p, c.toLowerCase()); })[0] || "";
+  }
+  /* the health rule (see NutritionService.HealthGoal). therapeutic: no cut and
      no surplus. anemia: no cut, and a surplus only when underweight.
      underweight (BMI under 18.5): always gain
    */
@@ -28,7 +33,7 @@
   }
   function healthGoal(src, goal) {
     var p = src || readProfile() || {};
-    if (hasCondition(p, "diabetes")) return "hold";
+    if (therapeutic(p)) return "hold";
     if (underweight(p)) return "gain";
     if (hasCondition(p, "anemia")) return "hold";
     return goal;
@@ -37,7 +42,7 @@
   function healthHold(src) {
     var p = src || readProfile();
     if (!p) return "";
-    if (hasCondition(p, "diabetes")) return "Diabetes";
+    if (therapeutic(p)) return therapeutic(p);
     return hasCondition(p, "anemia") && !underweight(p) ? "Anemia" : "";
   }
 

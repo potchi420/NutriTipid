@@ -533,6 +533,118 @@ public class ParityTests
     }
 
     [Fact]
+    public void Profile_F20KidneyLose()
+    {
+        var p = new ProfileInput(Age: 20.0, Sex: "F", Weight: 66.0, Height: 158.0, Activity: "1.375", Goal: "lose", TargetKg: 55.0, Conditions: new[] { "Kidney disease", "Anemia" }, Allergies: new string[0]);
+        var k = _n.KcalParts(p);
+        Assert.Equal(1387, k.Bmr);
+        Assert.Equal(1906, k.Tdee);
+        Assert.Equal(1900, k.Target);
+        Assert.Equal(6, k.Deficit);
+        Assert.Equal(true, k.Has);
+        Assert.Equal(1900, _n.KcalTarget(p));
+        Same(-0.005454545454545455, _n.PlanRate(p));
+        Assert.Null(_n.PlanEta(p, "2026-01-15"));
+        var r = _n.HealthyRange(158.0);
+        Same(46.2, r.MinKg);
+        Same(62.2, r.MaxKg);
+        Same(62.1, _n.SuggestTarget(66.0, 158.0));
+        Assert.Equal("lose", _n.GoalFromTarget(66.0, 55.0));
+        var d = _n.Pdri(p);
+        Assert.Equal(1900, d.Kcal);
+        Same(62.0, d.Protein);
+        Same(600.0, d.VitA);
+        Same(60.0, d.VitC);
+        Same(28.0, d.Iron);
+        Same(2000.0, d.SodiumLimit);
+        Assert.Equal(false, d.Hypertension);
+        Same(10, d.Amdr.Protein.Min); Same(15, d.Amdr.Protein.Max);
+        Same(15, d.Amdr.Fat.Min); Same(30, d.Amdr.Fat.Max);
+        Same(55, d.Amdr.Carb.Min); Same(75, d.Amdr.Carb.Max);
+        var f0 = _n.FnriParts(new DayIntake(Kcal: 1500.0, Protein: 62.0, Iron: 12.0, VitA: 600.0, VitC: 60.0, Sodium: 1800.0), d);
+        Same(57.89473684210527, f0.Energy); Same(100.0, f0.Protein); Same(42.857142857142854, f0.Iron);
+        Same(100.0, f0.VitA); Same(100.0, f0.VitC);
+        Same(80.2, _n.FnriScore(new DayIntake(Kcal: 1500.0, Protein: 62.0, Iron: 12.0, VitA: 600.0, VitC: 60.0, Sodium: 1800.0), d));
+        var f1 = _n.FnriParts(new DayIntake(Kcal: 1000.0, Protein: 30.0, Iron: 5.0, VitA: 200.0, VitC: 20.0, Sodium: 2600.0), d);
+        Same(5.263157894736835, f1.Energy); Same(48.38709677419355, f1.Protein); Same(17.857142857142858, f1.Iron);
+        Same(33.333333333333336, f1.VitA); Same(33.333333333333336, f1.VitC);
+        Same(0.0, _n.FnriScore(new DayIntake(Kcal: 1000.0, Protein: 30.0, Iron: 5.0, VitA: 200.0, VitC: 20.0, Sodium: 2600.0), d));
+        var f2 = _n.FnriParts(new DayIntake(Kcal: 2400.0, Protein: 100.0, Iron: 30.0, VitA: 900.0, VitC: 90.0, Sodium: 4000.0), d);
+        Same(47.36842105263159, f2.Energy); Same(100.0, f2.Protein); Same(100.0, f2.Iron);
+        Same(100.0, f2.VitA); Same(100.0, f2.VitC);
+        Same(59.5, _n.FnriScore(new DayIntake(Kcal: 2400.0, Protein: 100.0, Iron: 30.0, VitA: 900.0, VitC: 90.0, Sodium: 4000.0), d));
+        var f3 = _n.FnriParts(new DayIntake(Kcal: 1650.0, Protein: 71.0, Iron: 18.0, VitA: 700.0, VitC: 70.0, Sodium: 1500.0), d);
+        Same(73.6842105263158, f3.Energy); Same(100.0, f3.Protein); Same(64.28571428571429, f3.Iron);
+        Same(100.0, f3.VitA); Same(100.0, f3.VitC);
+        Same(87.6, _n.FnriScore(new DayIntake(Kcal: 1650.0, Protein: 71.0, Iron: 18.0, VitA: 700.0, VitC: 70.0, Sodium: 1500.0), d));
+        var f4 = _n.FnriParts(new DayIntake(), d);
+        Same(0.0, f4.Energy); Same(0.0, f4.Protein); Same(0.0, f4.Iron);
+        Same(0.0, f4.VitA); Same(0.0, f4.VitC);
+        Same(0.0, _n.FnriScore(new DayIntake(), d));
+        Assert.Equal(new[] { "kidney disease", "anemia" }, _n.Referral(p).ToArray());
+        Assert.Equal("You listed kidney disease and anemia. NutriTipid gives general meal planning only and does not replace medical advice. Please consult the PCU University Clinic or your doctor before changing your diet.", _n.ReferralText(p));
+        Assert.Equal("hold", _n.HealthGoal(p, p.Goal));
+        Assert.Equal("Kidney disease", _n.HealthHold(p));
+        Assert.Equal(new string[0], _n.NormalizeAllergens(p.Allergies).ToArray());
+    }
+
+    [Fact]
+    public void Profile_M19HeartUnder()
+    {
+        var p = new ProfileInput(Age: 19.0, Sex: "M", Weight: 50.0, Height: 172.0, Activity: "1.55", Goal: "gain", TargetKg: 58.0, Conditions: new[] { "Heart disease" }, Allergies: new string[0]);
+        var k = _n.KcalParts(p);
+        Assert.Equal(1485, k.Bmr);
+        Assert.Equal(2302, k.Tdee);
+        Assert.Equal(2300, k.Target);
+        Assert.Equal(2, k.Deficit);
+        Assert.Equal(true, k.Has);
+        Assert.Equal(2300, _n.KcalTarget(p));
+        Same(-0.0018181818181818182, _n.PlanRate(p));
+        Assert.Null(_n.PlanEta(p, "2026-01-15"));
+        var r = _n.HealthyRange(172.0);
+        Same(54.7, r.MinKg);
+        Same(73.7, r.MaxKg);
+        Same(54.8, _n.SuggestTarget(50.0, 172.0));
+        Assert.Equal("gain", _n.GoalFromTarget(50.0, 58.0));
+        var d = _n.Pdri(p);
+        Assert.Equal(2300, d.Kcal);
+        Same(71.0, d.Protein);
+        Same(700.0, d.VitA);
+        Same(70.0, d.VitC);
+        Same(12.0, d.Iron);
+        Same(2000.0, d.SodiumLimit);
+        Assert.Equal(false, d.Hypertension);
+        Same(10, d.Amdr.Protein.Min); Same(15, d.Amdr.Protein.Max);
+        Same(15, d.Amdr.Fat.Min); Same(30, d.Amdr.Fat.Max);
+        Same(55, d.Amdr.Carb.Min); Same(75, d.Amdr.Carb.Max);
+        var f0 = _n.FnriParts(new DayIntake(Kcal: 1500.0, Protein: 62.0, Iron: 12.0, VitA: 600.0, VitC: 60.0, Sodium: 1800.0), d);
+        Same(30.434782608695656, f0.Energy); Same(87.32394366197182, f0.Protein); Same(100.0, f0.Iron);
+        Same(85.71428571428571, f0.VitA); Same(85.71428571428571, f0.VitC);
+        Same(77.8, _n.FnriScore(new DayIntake(Kcal: 1500.0, Protein: 62.0, Iron: 12.0, VitA: 600.0, VitC: 60.0, Sodium: 1800.0), d));
+        var f1 = _n.FnriParts(new DayIntake(Kcal: 1000.0, Protein: 30.0, Iron: 5.0, VitA: 200.0, VitC: 20.0, Sodium: 2600.0), d);
+        Same(0.0, f1.Energy); Same(42.25352112676056, f1.Protein); Same(41.666666666666664, f1.Iron);
+        Same(28.571428571428573, f1.VitA); Same(28.571428571428573, f1.VitC);
+        Same(0.0, _n.FnriScore(new DayIntake(Kcal: 1000.0, Protein: 30.0, Iron: 5.0, VitA: 200.0, VitC: 20.0, Sodium: 2600.0), d));
+        var f2 = _n.FnriParts(new DayIntake(Kcal: 2400.0, Protein: 100.0, Iron: 30.0, VitA: 900.0, VitC: 90.0, Sodium: 4000.0), d);
+        Same(100.0, f2.Energy); Same(100.0, f2.Protein); Same(100.0, f2.Iron);
+        Same(100.0, f2.VitA); Same(100.0, f2.VitC);
+        Same(70.0, _n.FnriScore(new DayIntake(Kcal: 2400.0, Protein: 100.0, Iron: 30.0, VitA: 900.0, VitC: 90.0, Sodium: 4000.0), d));
+        var f3 = _n.FnriParts(new DayIntake(Kcal: 1650.0, Protein: 71.0, Iron: 18.0, VitA: 700.0, VitC: 70.0, Sodium: 1500.0), d);
+        Same(43.47826086956521, f3.Energy); Same(100.0, f3.Protein); Same(100.0, f3.Iron);
+        Same(100.0, f3.VitA); Same(100.0, f3.VitC);
+        Same(88.7, _n.FnriScore(new DayIntake(Kcal: 1650.0, Protein: 71.0, Iron: 18.0, VitA: 700.0, VitC: 70.0, Sodium: 1500.0), d));
+        var f4 = _n.FnriParts(new DayIntake(), d);
+        Same(0.0, f4.Energy); Same(0.0, f4.Protein); Same(0.0, f4.Iron);
+        Same(0.0, f4.VitA); Same(0.0, f4.VitC);
+        Same(0.0, _n.FnriScore(new DayIntake(), d));
+        Assert.Equal(new[] { "heart disease", "an underweight BMI" }, _n.Referral(p).ToArray());
+        Assert.Equal("You listed heart disease, and your BMI is in the underweight range. NutriTipid gives general meal planning only and does not replace medical advice. Please consult the PCU University Clinic or your doctor before changing your diet.", _n.ReferralText(p));
+        Assert.Equal("hold", _n.HealthGoal(p, p.Goal));
+        Assert.Equal("Heart disease", _n.HealthHold(p));
+        Assert.Equal(new string[0], _n.NormalizeAllergens(p.Allergies).ToArray());
+    }
+
+    [Fact]
     public void Profile_ClampLow()
     {
         var p = new ProfileInput(Age: 70.0, Sex: "F", Weight: 40.0, Height: 140.0, Activity: "1.2", Goal: "lose", TargetKg: 36.3, Conditions: new[] { "None" }, Allergies: new[] { "None" });
@@ -1288,6 +1400,15 @@ public class ParityTests
         { var p = new ProfileInput(Conditions: new[] { "Hypertension", "Diabetes", "Anemia" });
           Assert.Equal(new[] { "hypertension", "diabetes", "anemia" }, _n.Referral(p).ToArray());
           Assert.Equal("You listed hypertension, diabetes and anemia. NutriTipid gives general meal planning only and does not replace medical advice. Please consult the PCU University Clinic or your doctor before changing your diet.", _n.ReferralText(p)); }
+        { var p = new ProfileInput(Weight: 70.0, Height: 165.0, Conditions: new[] { "Kidney disease" });
+          Assert.Equal(new[] { "kidney disease" }, _n.Referral(p).ToArray());
+          Assert.Equal("You listed kidney disease. NutriTipid gives general meal planning only and does not replace medical advice. Please consult the PCU University Clinic or your doctor before changing your diet.", _n.ReferralText(p)); }
+        { var p = new ProfileInput(Weight: 45.0, Height: 170.0, Conditions: new[] { "Fatty liver", "Anemia" });
+          Assert.Equal(new[] { "fatty liver", "anemia", "an underweight BMI" }, _n.Referral(p).ToArray());
+          Assert.Equal("You listed fatty liver and anemia, and your BMI is in the underweight range. NutriTipid gives general meal planning only and does not replace medical advice. Please consult the PCU University Clinic or your doctor before changing your diet.", _n.ReferralText(p)); }
+        { var p = new ProfileInput(Conditions: new[] { "Another serious illness", "Heart disease" });
+          Assert.Equal(new[] { "another serious illness", "heart disease" }, _n.Referral(p).ToArray());
+          Assert.Equal("You listed another serious illness and heart disease. NutriTipid gives general meal planning only and does not replace medical advice. Please consult the PCU University Clinic or your doctor before changing your diet.", _n.ReferralText(p)); }
         { var p = new ProfileInput(Weight: 60.0, Height: 165.0);
           Assert.Equal(new string[0], _n.Referral(p).ToArray());
           Assert.Equal("", _n.ReferralText(p)); }

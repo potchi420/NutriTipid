@@ -102,7 +102,8 @@ public class NutritionService
 
     // ---------- health rule ----------
 
-    private const string Diabetes = "diabetes";
+    /// <summary>Conditions that need a diet from a professional (BLOCK_GOAL_CHANGE), in the order they are named to the student.</summary>
+    private static readonly string[] Therapeutic = { "Diabetes", "Kidney disease", "Heart disease", "Fatty liver", "Another serious illness" };
     private const string Anemia = "anemia";
 
     /// <summary>True when the BMI is under 18.5 (WHO), false without a usable weight and height.</summary>
@@ -112,13 +113,14 @@ public class NutritionService
     }
 
     /// <summary>
-    /// Mirrors healthGoal(src, goal), the goal the calorie target may use. Diabetes blocks both a cut and a surplus.
+    /// Mirrors healthGoal(src, goal), the goal the calorie target may use. Diabetes and the other therapeutic
+    /// conditions block both a cut and a surplus.
     /// Anemia blocks a cut, and a surplus unless the student is underweight. Underweight always gains. These follow
     /// HealthCondition.SolverAction (BLOCK_GOAL_CHANGE, MAINTAIN_IRON_BOOST); hypertension only changes the sodium limit.
     /// </summary>
     public string? HealthGoal(ProfileInput p, string? goal)
     {
-        if (HasCondition(p, Diabetes)) return "hold";
+        if (Therapeutic.Any(c => HasCondition(p, c.ToLowerInvariant()))) return "hold";
         if (Underweight(p)) return "gain";
         if (HasCondition(p, Anemia)) return "hold";
         return goal;
@@ -128,7 +130,8 @@ public class NutritionService
     public string HealthHold(ProfileInput? src)
     {
         if (src == null) return string.Empty;
-        if (HasCondition(src, Diabetes)) return "Diabetes";
+        var name = Therapeutic.FirstOrDefault(c => HasCondition(src, c.ToLowerInvariant()));
+        if (name != null) return name;
         return HasCondition(src, Anemia) && !Underweight(src) ? "Anemia" : string.Empty;
     }
 

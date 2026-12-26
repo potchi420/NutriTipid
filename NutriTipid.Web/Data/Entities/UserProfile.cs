@@ -21,6 +21,11 @@ public class UserProfile
     public string CalorieGoal { get; set; } = string.Empty;
     public int CalorieTarget { get; set; }
     public bool ClinicAccess { get; set; } = false;
+    /// <summary>The opt-in for the study export. Unticking it leaves the student out of the next one.</summary>
+    public bool StudyConsent { get; set; }
+    /// <summary>Stands for the student in the study export. Random, made at the first export, not derived from the account.</summary>
+    [MaxLength(8)]
+    public string? StudyCode { get; set; }
 
     public AppUser User { get; set; } = null!;
     public ActivityLevel ActivityLevel { get; set; } = null!;

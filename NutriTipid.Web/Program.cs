@@ -20,6 +20,11 @@ builder.Services.AddScoped<IntakeService>();
 builder.Services.AddScoped<WeighInService>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<ClinicService>();
+builder.Services.AddScoped<StudyExportService>();
+builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
+builder.Services.AddSingleton<EmailQueue>();
+builder.Services.AddSingleton<KeyThrottle>();
+builder.Services.AddHostedService<EmailWorker>();
 builder.Services.AddScoped<AccountAdminService>();
 builder.Services.AddRouting(options => options.LowercaseUrls = true);
 

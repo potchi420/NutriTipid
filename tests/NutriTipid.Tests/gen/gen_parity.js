@@ -35,6 +35,8 @@ const profiles = [
   ["F35Athlete",     P({ age: 35, sex: "F", weight: 62, height: 168, activity: "1.9", goal: "lose", targetKg: 58, conditions: ["None"], allergies: ["None"] })],
   ["Other30",        P({ age: 30, sex: "Other", weight: 75, height: 172, activity: "1.55", goal: "lose", targetKg: 68, conditions: ["Hypertension", "Anemia"], allergies: ["Fish", "Soy"] })],
   ["M70Obese",       P({ age: 70, sex: "M", weight: 105, height: 168, activity: "1.2", goal: "lose", targetKg: 70, conditions: ["Diabetes", "Hypertension"], allergies: ["None"] })],
+  ["F20KidneyLose", P({ age: 20, sex: "F", weight: 66, height: 158, activity: "1.375", goal: "lose", targetKg: 55, conditions: ["Kidney disease", "Anemia"], allergies: [] })],
+  ["M19HeartUnder", P({ age: 19, sex: "M", weight: 50, height: 172, activity: "1.55", goal: "gain", targetKg: 58, conditions: ["Heart disease"], allergies: [] })],
   ["ClampLow",       P({ age: 70, sex: "F", weight: 40, height: 140, activity: "1.2", goal: "lose", targetKg: 36.3, conditions: ["None"], allergies: ["None"] })],
   ["ClampHigh",      P({ age: 18, sex: "M", weight: 120, height: 200, activity: "1.9", goal: "gain", targetKg: 99.6, conditions: ["None"], allergies: ["None"] })],
   ["GoalFromTarget", { age: 40, sex: "F", weight: 70, height: 165, activity: "1.375", targetKg: 62, conditions: [], allergies: [] }],
@@ -282,6 +284,9 @@ profiles.forEach(([name, p]) => {
     { weight: 201, height: 165, conditions: [] },
     { weight: 60, height: 129, conditions: ["None"] },
     { conditions: ["Hypertension", "Diabetes", "Anemia"] },
+    { weight: 70, height: 165, conditions: ["Kidney disease"] },
+    { weight: 45, height: 170, conditions: ["Fatty liver", "Anemia"] },
+    { conditions: ["Another serious illness", "Heart disease"] },
     { weight: 60, height: 165 }
   ];
   w("    [Fact]");

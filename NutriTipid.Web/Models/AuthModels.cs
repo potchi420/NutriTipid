@@ -45,15 +45,14 @@ public class AuthResult
     public string Message { get; set; } = string.Empty;
     public string? Field { get; set; }
     public string? Redirect { get; set; }
-    public string? Key { get; set; }
 
     public static AuthResult Fail(string message, string? field = null)
     {
         return new AuthResult { Ok = false, Message = message, Field = field };
     }
 
-    public static AuthResult Success(string message, string? redirect = null, string? key = null)
+    public static AuthResult Success(string message, string? redirect = null)
     {
-        return new AuthResult { Ok = true, Message = message, Redirect = redirect, Key = key };
+        return new AuthResult { Ok = true, Message = message, Redirect = redirect };
     }
 }

@@ -38,7 +38,7 @@ public record PlannerDishSource(
     bool Active,
     IReadOnlyDictionary<string, double> Nutrients,
     IReadOnlyList<string> Allergens,
-    string? SoldAt = null);
+    string? SoldAt = null, string? Serving = null, double? Grams = null);
 
 /// <summary>One dish of the planner's DISHES list, or one part of a meal (rice times n cups).</summary>
 public class PlannerDish
@@ -190,6 +190,8 @@ public static class PlannerDishes
                 Price = s.Price,
                 Live = s.Active,
                 SoldAt = s.SoldAt,
+                Serving = s.Serving,
+                Grams = s.Grams,
                 Al = s.Allergens.ToList(),
             };
             double Get(string code) => s.Nutrients.TryGetValue(code, out var v) ? v : 0;
@@ -206,8 +208,8 @@ public static class PlannerDishes
             if (Seed.TryGetValue(s.FoodId, out var seed))
             {
                 d.Key = seed.Name;
-                d.Serving = seed.ServingDescription;
-                d.Grams = (double)seed.ServingGrams;
+                d.Serving = s.Serving ?? seed.ServingDescription;
+                d.Grams = s.Grams ?? (double)seed.ServingGrams;
                 d.Method = seed.DataMethod == "Direct" ? "PhilFCT direct" : seed.DataMethod == "Computed" ? "PhilFCT computed" : seed.DataMethod;
                 d.SourceIds = seed.SourceRefs ?? string.Empty;
                 d.Note = seed.Notes ?? string.Empty;

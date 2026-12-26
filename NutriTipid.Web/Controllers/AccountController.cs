@@ -1,12 +1,13 @@
-﻿using System.Security.Cryptography;
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using NutriTipid.Web.Data;
 using NutriTipid.Web.Data.Entities;
 using NutriTipid.Web.Models;
+using NutriTipid.Web.Services;
 
 namespace NutriTipid.Web.Controllers;
 
@@ -23,8 +24,10 @@ public class AccountController : Controller
     private const string DeactivatedMessage = "This account is deactivated. Contact the administrator.";
     private const string RemovedMessage = "This account was removed. Contact the administrator.";
     private const string EmailMessage = "Enter a valid email address to continue.";
-    private const string KeyMismatchMessage = "That key does not match. Check the inbox box above.";
+    private const string KeyMismatchMessage = "That key does not match or has expired. Use the newest email from NutriTipid.";
     private const string TryLaterMessage = "Too many attempts. Try again in a few minutes.";
+    private const string KeySentMessage = "If that email has an account, a key is on its way.";
+    private const string NoEmailMessage = "Password reset is not available right now. Contact the administrator.";
     private const string GenericMessage = "Something went wrong. Try again.";
 
     private static readonly Regex EmailPattern = new(@"^[^\s@]+@[^\s@]+\.[^\s@]+$", RegexOptions.Compiled);
@@ -32,9 +35,20 @@ public class AccountController : Controller
     private readonly UserManager<AppUser> _users;
     private readonly SignInManager<AppUser> _signIn;
     private readonly AppDbContext _db;
+    private readonly EmailQueue _emails;
+    private readonly EmailOptions _email;
+    private readonly KeyThrottle _throttle;
+    private readonly IWebHostEnvironment _env;
+    private readonly ILogger<AccountController> _logger;
 
-    public AccountController(UserManager<AppUser> users, SignInManager<AppUser> signIn, AppDbContext db)
+    public AccountController(UserManager<AppUser> users, SignInManager<AppUser> signIn, AppDbContext db,
+        EmailQueue emails, IOptions<EmailOptions> email, KeyThrottle throttle, IWebHostEnvironment env, ILogger<AccountController> logger)
     {
+        _emails = emails;
+        _email = email.Value;
+        _throttle = throttle;
+        _env = env;
+        _logger = logger;
         _users = users;
         _signIn = signIn;
         _db = db;
@@ -268,19 +282,36 @@ public class AccountController : Controller
             return Json(AuthResult.Fail(DeactivatedMessage, "email"));
         }
 
-        string code;
-        if (user != null)
+        // Without an email service only a developer on this computer can reset, from the app's output window.
+        if (!_email.Configured && !_env.IsDevelopment())
         {
-            // 6-digit time-based code tied to the account. No email service exists, so the page shows it.
-            code = await _users.GenerateUserTokenAsync(user, TokenOptions.DefaultEmailProvider, ResetPurpose);
+            _logger.LogError("Password reset was asked for, but the Email settings are empty (see DB-SETUP.md).");
+            return Json(AuthResult.Fail(NoEmailMessage));
         }
-        else
+        var refused = _throttle.Refuse(mail, HttpContext.Connection.RemoteIpAddress?.ToString(), DateTime.UtcNow);
+        if (refused != null)
         {
-            // Unknown email: same behaviour as a known one, with a code that can never verify.
-            code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+            return Json(AuthResult.Fail(refused));
         }
 
-        return Json(AuthResult.Success("Key sent.", null, KeyPrefix + code));
+        // The answer is the same for an unknown email. The key itself never goes to the page.
+        if (user != null)
+        {
+            var key = KeyPrefix + await _users.GenerateUserTokenAsync(user, TokenOptions.DefaultEmailProvider, ResetPurpose);
+            if (_email.Configured)
+            {
+                _emails.Add(new EmailMessage(user.Email!, "Your NutriTipid password key",
+                    "Hello,\n\nSomeone asked to reset the password of your NutriTipid account. Your temporary key is:\n\n    " + key +
+                    "\n\nIt works for 5 minutes. If you did not ask for it, ignore this email and your password stays the same. " +
+                    "Never give the key to anyone, the NutriTipid team will not ask for it.\n\nNutriTipid"));
+            }
+            else
+            {
+                _logger.LogWarning("Email is not set up. Password key for {Email}: {Key}", user.Email, key);
+            }
+        }
+        return Json(AuthResult.Success(_email.Configured ? KeySentMessage
+            : KeySentMessage + " Email is not set up on this computer, so the key is in the app's output window."));
     }
 
     [HttpPost("forgot-password/reset")]
@@ -345,6 +376,12 @@ public class AccountController : Controller
         }
 
         await _users.ResetAccessFailedCountAsync(user);
+        if (_email.Configured)
+        {
+            _emails.Add(new EmailMessage(user.Email!, "Your NutriTipid password was changed",
+                "Hello,\n\nThe password of your NutriTipid account was just changed. If this was not you, reset it again " +
+                "right away and tell the administrator.\n\nNutriTipid"));
+        }
         return Json(AuthResult.Success("Password reset complete. Use your new password next time."));
     }
 

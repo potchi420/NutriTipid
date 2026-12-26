@@ -16,6 +16,7 @@
       <h1>Console.</h1>
       <p class="auth-sub">Accounts, deactivation, and the audit trails.</p>
       <p class="diary-note" id="optLine" role="status"></p>
+      <p class="diary-note" id="studyLine"></p>
     </div>
     <div class="board-search">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -504,6 +505,22 @@
     if (delSheet.classList.contains("is-open")) closeDelete();
   });
   loadOptimizer();
+  /* the study export, only for students who agreed to it */
+  api("GET", "/api/admin/study").then(function (res) {
+    if (!res.ok || !res.data) return;
+    var line = document.getElementById("studyLine");
+    var n = res.data.students;
+    if (!n) { line.textContent = "Study export: no student has agreed to it yet."; return; }
+    line.appendChild(document.createTextNode("Study export without names, " + n + (n === 1 ? " student agreed: " : " students agreed: ")));
+    [["participants", "/admin/study/participants.csv"], ["daily figures", "/admin/study/days.csv"]].forEach(function (f, i) {
+      if (i) line.appendChild(document.createTextNode(", "));
+      var a = document.createElement("a");
+      a.className = "text-link";
+      a.href = f[1];
+      a.textContent = f[0];
+      line.appendChild(a);
+    });
+  });
   loadAccounts();
   loadLogs();
 })();

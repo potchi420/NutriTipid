@@ -208,7 +208,7 @@ Everything below lives in the browser only and needs a real backend, database an
 - Diary / meal log, weight entries and targets (dashboard, progress). The meal plan is in the database since step 5.
 - (Done in step 4) Food and price board edits and the admin console's account and audit lists are in the database; `foods.js` stays as the static catalogue the pages start from.
 - Clinic patient list and reports (`clinic.js`), consent flags.
-- Sign-up, login and forgot-password are real now (Identity). There is still no email service: the reset key shows on the page.
+- Sign-up, login and forgot-password are real now (Identity). The reset key is emailed, it never goes to the page (step 11).
 - The assistant (`assistant.js`) answers from local data only.
 
 ## Step 6: food log, weigh-ins, dashboard and clinic view
@@ -308,3 +308,20 @@ Tests: `tests/NutriTipid.Tests/CorePlanningTests.cs`.
 - Settings: the `Optimizer` section of appsettings.json. `Optimizer:Key` belongs in user secrets.
 
 Tests: `tests/NutriTipid.Tests/OptimizerTests.cs` and `NutriTipid.Optimizer/test_optimizer.py`.
+
+## Step 11: reset emails, serving size, conditions, study export
+
+- **Password reset**: `EmailService.cs` sends the key in the background (SMTP, `Email` section, secrets in user secrets). The page
+  gets the same answer for a known and an unknown email. `KeyThrottle`: one key a minute and five an hour per address, sixty an
+  hour per visitor. It is kept in memory, so it counts per running copy of the app. A second email says when a password changed.
+- **Serving size**: the admin dish form edits the description and grams of one serving, the planner's dish sheet reads both from
+  the database.
+- **Conditions**: kidney disease, heart disease, fatty liver and "another serious illness" work like diabetes: calories stay at
+  maintenance and the student is referred. No nutrient limits are applied for them. The list is in `NutritionService.Therapeutic`,
+  `profile.js` and `LookupSeed`.
+- **Study export**: students opt in on the profile page (`StudyConsent`). The admin console links to
+  `/admin/study/participants.csv` and `/admin/study/days.csv` (last four weeks). A random `StudyCode` replaces the name, age is a
+  range, BMI a class, and only the planner's rule is given, not the condition. The code can still be traced in the database, so the
+  data is pseudonymized, not anonymous.
+
+Tests: `tests/NutriTipid.Tests/EmailServingStudyTests.cs`.

@@ -8,7 +8,8 @@ namespace NutriTipid.Web.Models;
 /// The profile in exactly the shape the prototype keeps in localStorage "nutritipid-profile" (camelCase names),
 /// so the page scripts read it unchanged. Weight is kg and height is cm; weightUnit and heightUnit only remember
 /// which unit the form shows. activity is the multiplier as text ("1.375"). conditions and allergies hold
-/// "None" when empty. consent is the clinic sharing tick (UserProfile.ClinicAccess).
+/// "None" when empty. consent is the clinic sharing tick (UserProfile.ClinicAccess), study the
+/// study export tick (StudyConsent).
 /// </summary>
 public class ProfileDto
 {
@@ -26,6 +27,7 @@ public class ProfileDto
     [JsonPropertyName("conditions")] public List<string>? Conditions { get; set; }
     [JsonPropertyName("allergies")] public List<string>? Allergies { get; set; }
     [JsonPropertyName("consent")] public bool Consent { get; set; }
+    [JsonPropertyName("study")] public bool Study { get; set; }
 }
 
 /// <summary>Same shape as AuthResult: ok, message, field, plus the saved profile.</summary>
@@ -118,7 +120,8 @@ public static class ProfileMapper
             Budget = (double)p.DailyBudget,
             Conditions = cons.Count > 0 ? cons : new List<string> { "None" },
             Allergies = alls.Count > 0 ? alls : new List<string> { "None" },
-            Consent = p.ClinicAccess
+            Consent = p.ClinicAccess,
+            Study = p.StudyConsent
         };
     }
 }

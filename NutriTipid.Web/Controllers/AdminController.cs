@@ -19,10 +19,12 @@ public class AdminController : Controller
     private readonly FoodBoardService _board;
     private readonly AccountAdminService _accounts;
     private readonly OptimizerClient _optimizer;
+    private readonly StudyExportService _study;
 
-    public AdminController(UserManager<AppUser> users, FoodBoardService board, AccountAdminService accounts, OptimizerClient optimizer)
+    public AdminController(UserManager<AppUser> users, FoodBoardService board, AccountAdminService accounts, OptimizerClient optimizer, StudyExportService study)
     {
         _optimizer = optimizer;
+        _study = study;
         _users = users;
         _board = board;
         _accounts = accounts;
@@ -48,6 +50,26 @@ public class AdminController : Controller
         status.Enabled = _optimizer.Enabled;
         status.Online = await _optimizer.OnlineAsync();
         return Json(ApiResult.Success(string.Empty, status));
+    }
+
+    // ---------- study export (pseudonymized, students who opted in only) ----------
+
+    [HttpGet("api/admin/study")]
+    public async Task<IActionResult> Study()
+    {
+        return Json(ApiResult.Success(string.Empty, new { students = await _study.CountAsync() }));
+    }
+
+    [HttpGet("admin/study/participants.csv")]
+    public async Task<IActionResult> StudyParticipants() => Csv(await _study.ParticipantsAsync(), "nutritipid-participants.csv");
+
+    [HttpGet("admin/study/days.csv")]
+    public async Task<IActionResult> StudyDays() => Csv(await _study.DaysAsync(), "nutritipid-days.csv");
+
+    private IActionResult Csv(string text, string name)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return File(System.Text.Encoding.UTF8.GetBytes(text), "text/csv", name);
     }
 
     [HttpGet("admin/users")]

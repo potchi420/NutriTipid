@@ -615,7 +615,9 @@ public class PlannerService
             f.IsActive,
             f.Nutrients.ToDictionary(n => n.Nutrient.Code, n => (double)n.AmountPerServing),
             f.Allergens.OrderBy(a => a.AllergyId).Select(a => a.Allergy.Name).ToList(),
-            f.SoldAt)));
+            f.SoldAt,
+            f.ServingDescription ?? string.Empty,
+            (double)f.ServingGrams)));
         var known = await _db.Allergies.AsNoTracking().OrderBy(a => a.AllergyId).Select(a => a.Name).ToListAsync();
 
         var hidden = await _db.UserHiddenFoods.AsNoTracking().Where(h => h.UserId == userId)

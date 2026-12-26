@@ -81,6 +81,8 @@ public class FoodBoardService
             Iron = AmountOf(f, "FE"),
             VitA = AmountOf(f, "VITA"),
             VitC = AmountOf(f, "VITC"),
+            Serving = f.ServingDescription,
+            Grams = f.ServingGrams > 0 ? (double)f.ServingGrams : null,
             Al = AllergenNames(f),
             Nsrc = BoardRules.TableSource(f.Source.Name),
             Source = f.Source.Name,
@@ -199,6 +201,8 @@ public class FoodBoardService
                     Iron = AmountOf(f, "FE"),
                     VitA = AmountOf(f, "VITA"),
                     VitC = AmountOf(f, "VITC"),
+                    Serving = f.ServingDescription,
+                    Grams = f.ServingGrams > 0 ? (double)f.ServingGrams : null,
                     Source = table,
                 };
             }
@@ -310,6 +314,11 @@ public class FoodBoardService
         {
             return ApiResult.Fail(otherError, "nutrients");
         }
+        var servingError = BoardRules.ServingError(req.Serving, req.Grams);
+        if (servingError != null)
+        {
+            return ApiResult.Fail(servingError, "serving");
+        }
         if (!BoardRules.SellerOk(req.SoldAt))
         {
             return ApiResult.Fail("Pick where the dish is sold from the list.", "soldAt");
@@ -338,7 +347,8 @@ public class FoodBoardService
             CategoryId = category.CategoryId,
             ServingQty = 1m,
             ServingUnit = "serving",
-            ServingGrams = 0m,
+            ServingGrams = (decimal)(req.Grams ?? 0),
+            ServingDescription = BoardRules.Serving(req.Serving),
             DataMethod = choice.Value.Method,
             Price = (decimal)req.Price!.Value,
             SourceId = source.SourceId,
@@ -430,6 +440,11 @@ public class FoodBoardService
         {
             return ApiResult.Fail(otherError, "nutrients");
         }
+        var servingError = BoardRules.ServingError(req.Serving, req.Grams);
+        if (servingError != null)
+        {
+            return ApiResult.Fail(servingError, "serving");
+        }
         if (!BoardRules.SellerOk(req.SoldAt))
         {
             return ApiResult.Fail("Pick where the dish is sold from the list.", "soldAt");
@@ -452,6 +467,8 @@ public class FoodBoardService
 
         food.Name = name;
         food.SoldAt = BoardRules.Seller(req.SoldAt);
+        food.ServingDescription = BoardRules.Serving(req.Serving);
+        food.ServingGrams = (decimal)(req.Grams ?? 0);
         if (category != null)
         {
             food.CategoryId = category.CategoryId;

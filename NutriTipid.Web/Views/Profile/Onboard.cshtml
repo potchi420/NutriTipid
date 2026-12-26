@@ -99,6 +99,10 @@
           <button type="button" class="chip" data-val="Hypertension">Hypertension</button>
           <button type="button" class="chip" data-val="Diabetes">Diabetes</button>
           <button type="button" class="chip" data-val="Anemia">Anemia</button>
+          <button type="button" class="chip" data-val="Kidney disease">Kidney disease</button>
+          <button type="button" class="chip" data-val="Heart disease">Heart disease</button>
+          <button type="button" class="chip" data-val="Fatty liver">Fatty liver</button>
+          <button type="button" class="chip" data-val="Another serious illness">Another serious illness</button>
           <button type="button" class="chip is-on" data-val="None">None</button>
         </div>
         <p class="form-note" id="refNote" role="status" hidden></p>
@@ -119,6 +123,10 @@
         <label class="agree-row" for="consentChk" style="margin-top:2px">
           <input type="checkbox" id="consentChk" name="consentChk">
           <span>University Clinic staff may view my progress read-only during counseling.</span>
+        </label>
+        <label class="agree-row" for="studyChk">
+          <input type="checkbox" id="studyChk" name="studyChk">
+          <span>The research team may use my daily figures for the study, without my name or email.</span>
         </label>
 
         <div class="step-actions">
@@ -253,6 +261,8 @@
   chipWire("allRow");
   var consentChk = document.getElementById("consentChk");
   if (saved && saved.consent) consentChk.checked = true;
+  var studyChk = document.getElementById("studyChk");
+  if (saved && saved.study) studyChk.checked = true;
 
   /* Target weight: kg is the source of truth, the field shows the active
      unit. Untouched = keeps following the suggested healthy weight. */
@@ -371,9 +381,9 @@
       return;
     }
     if (heldBy) {
-      goalLine.textContent = heldBy === "Diabetes"
-        ? "With diabetes the plan keeps your calories at maintenance, with no cut and no surplus. A dietitian can set another goal with you."
-        : "With anemia the plan keeps your calories at maintenance and favors dishes with more iron.";
+      goalLine.textContent = heldBy === "Anemia"
+        ? "With anemia the plan keeps your calories at maintenance and favors dishes with more iron."
+        : "With " + heldBy.toLowerCase() + " the plan keeps your calories at maintenance, with no cut and no surplus. It is not a treatment diet, so follow your doctor or dietitian first.";
       return;
     }
     var r = NutriTipid.healthyRange(cmNow());
@@ -529,7 +539,7 @@
       activityLabel: activity.options[activity.selectedIndex].text,
       targetKg: tk, goal: goalNow(Math.round(kg * 10) / 10, tk), budget: Number(budget.value),
       conditions: chipsIn("conRow"), allergies: chipsIn("allRow"),
-      consent: consentChk.checked
+      consent: consentChk.checked, study: studyChk.checked
     };
     var submitBtn = form.querySelector('button[type="submit"]');
     if (submitBtn) submitBtn.disabled = true;

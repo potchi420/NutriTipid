@@ -17,12 +17,16 @@ public static class LookupSeed
         new() { ActivityLevelId = 5, Code = "ATHLETE", Name = "Athlete (2x per day)", Factor = 1.9m },
     };
 
-    // The profiler offers Hypertension, Diabetes and Anemia (and "None", which is simply no row).
+    // What the profiler offers, besides "None" (simply no row). 4 to 7 follow the dietitian's referral list.
     public static readonly HealthCondition[] HealthConditions =
     {
         new() { ConditionId = 1, Name = "Hypertension", SolverAction = "SODIUM_CAP_TIGHTEN" },
         new() { ConditionId = 2, Name = "Diabetes", SolverAction = "BLOCK_GOAL_CHANGE" },
         new() { ConditionId = 3, Name = "Anemia", SolverAction = "MAINTAIN_IRON_BOOST" },
+        new() { ConditionId = 4, Name = "Kidney disease", SolverAction = "BLOCK_GOAL_CHANGE" },
+        new() { ConditionId = 5, Name = "Heart disease", SolverAction = "BLOCK_GOAL_CHANGE" },
+        new() { ConditionId = 6, Name = "Fatty liver", SolverAction = "BLOCK_GOAL_CHANGE" },
+        new() { ConditionId = 7, Name = "Another serious illness", SolverAction = "BLOCK_GOAL_CHANGE" },
     };
 
     // The seven allergen groups from profile.js, in display order.

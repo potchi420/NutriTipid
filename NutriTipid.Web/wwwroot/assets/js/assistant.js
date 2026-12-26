@@ -223,7 +223,7 @@
           if (typeof m.kcal === "number") d.kcal = m.kcal;
           if (typeof m.protein === "number") d.protein = m.protein;
           /* null means the admin has no value for it */
-          ["carbs", "fat", "sodium", "iron", "vitA", "vitC"].forEach(function (k) { if (typeof m[k] !== "undefined") d[k] = m[k]; });
+          ["serving", "grams", "carbs", "fat", "sodium", "iron", "vitA", "vitC"].forEach(function (k) { if (typeof m[k] !== "undefined") d[k] = m[k]; });
         }
         d.price = B.priceOf(f.name, f.price);
         d.active = B.isActive(f.name);
@@ -388,7 +388,7 @@
   var MED = [
     /\b(dizzy|dizziness|faint|fainting|nausea|nauseous|vomit\w*|purg\w*|chest pain|palpitations?|headache|fever|diarrhea|symptoms?|sick|pain|allergic reaction|anaphyla\w*|swollen|swelling|rash)\b/,
     /\b(medicine|medicines|medication|medications|meds|pills?|tablets?|dosage|dose|drugs?|insulin|prescription|antibiotics?)\b/,
-    /\b(pregnant|pregnancy|breastfeeding|diabetes|diabetic|hypertension treatment|high blood|blood pressure|blood sugar|fast for|eating disorder|anorexia|bulimia|binge\w*|starv\w*|fasting|treatment|diagnos\w*)\b/
+    /\b(pregnant|pregnancy|breastfeeding|diabetes|diabetic|kidney|dialysis|heart (?:disease|condition|problem)s?|fatty liver|hypertension treatment|high blood|blood pressure|blood sugar|fast for|eating disorder|anorexia|bulimia|binge\w*|starv\w*|fasting|treatment|diagnos\w*)\b/
   ];
   function lowCal(t) {
     var m = /\b(\d{3,4})\s*(kcal|calories|calorie|cals?)\b/.exec(t) || /\b(kcal|calories|calorie)\s*(\d{3,4})\b/.exec(t);

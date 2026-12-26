@@ -61,6 +61,10 @@ public class DishRequest
     public double? Iron { get; set; }
     public double? VitA { get; set; }
     public double? VitC { get; set; }
+    /// <summary>How one serving looks, like "1 cup". Empty = not described.</summary>
+    public string? Serving { get; set; }
+    /// <summary>Weight of one serving. Null or 0 = not known.</summary>
+    public double? Grams { get; set; }
     public List<string>? Allergens { get; set; }
     public string? Source { get; set; }
     /// <summary>Canteen, Carinderia or Both. Empty = not recorded.</summary>
@@ -89,6 +93,8 @@ public class BoardDish
     public double? Iron { get; set; }
     public double? VitA { get; set; }
     public double? VitC { get; set; }
+    public string? Serving { get; set; }
+    public double? Grams { get; set; }
     public List<string> Al { get; set; } = new();
     /// <summary>PhilFCT, FNRI or USDA, or null for computed and surveyed values (the board shows no badge for those).</summary>
     public string? Nsrc { get; set; }
@@ -205,6 +211,8 @@ public class ClientMeta
     public double? Iron { get; set; }
     public double? VitA { get; set; }
     public double? VitC { get; set; }
+    public string? Serving { get; set; }
+    public double? Grams { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Source { get; set; }
 }

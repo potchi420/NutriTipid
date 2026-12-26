@@ -229,6 +229,7 @@ public class ProfileController : Controller
         profile.CalorieGoal = ProfileMapper.GoalToDb(goal);
         profile.CalorieTarget = target;
         profile.ClinicAccess = req.Consent;
+        profile.StudyConsent = req.Study;
 
         foreach (var old in profile.HealthConditions.Where(c => !conditionIds.Contains(c.ConditionId)).ToList())
         {

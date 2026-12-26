@@ -133,6 +133,8 @@ public class AppDbContext : IdentityDbContext<AppUser, AppRole, int>
             e.Property(x => x.TargetKg).HasPrecision(5, 2);
             e.Property(x => x.DailyBudget).HasPrecision(6, 2);
             e.Property(x => x.ClinicAccess).HasDefaultValue(false);
+            e.Property(x => x.StudyConsent).HasDefaultValue(false);
+            e.HasIndex(x => x.StudyCode).IsUnique();
             e.HasIndex(x => x.UserId).IsUnique();
             e.HasOne(x => x.User).WithOne(u => u.Profile)
                 .HasForeignKey<UserProfile>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
