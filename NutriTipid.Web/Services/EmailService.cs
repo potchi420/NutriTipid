@@ -89,7 +89,7 @@ public class EmailWorker : BackgroundService
 }
 
 /// <summary>
-/// Limits on asking for a password key: one a minute and five an hour per address, sixty an hour per visitor (a campus
+/// Limits on asking for a password key: one a minute and five an hour per address, two hundred an hour per visitor (a campus
 /// network can share one address). Counts
 /// addresses without an account the same way, so the limit tells nothing about who has one.
 /// </summary>
@@ -114,7 +114,7 @@ public class KeyThrottle
             var mine = Get("mail:" + email.Trim());
             var from = Get("ip:" + (visitor ?? "unknown"));
             if (mine.Count > 0 && now - mine[^1] < TimeSpan.FromMinutes(1)) return TooSoon;
-            if (mine.Count >= 5 || from.Count >= 60) return TooMany;
+            if (mine.Count >= 5 || from.Count >= 200) return TooMany;
             mine.Add(now);
             from.Add(now);
             return null;

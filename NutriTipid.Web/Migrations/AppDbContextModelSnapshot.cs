@@ -5508,6 +5508,30 @@ namespace NutriTipid.Web.Migrations
                             ConditionId = 3,
                             Name = "Anemia",
                             SolverAction = "MAINTAIN_IRON_BOOST"
+                        },
+                        new
+                        {
+                            ConditionId = 4,
+                            Name = "Kidney disease",
+                            SolverAction = "BLOCK_GOAL_CHANGE"
+                        },
+                        new
+                        {
+                            ConditionId = 5,
+                            Name = "Heart disease",
+                            SolverAction = "BLOCK_GOAL_CHANGE"
+                        },
+                        new
+                        {
+                            ConditionId = 6,
+                            Name = "Fatty liver",
+                            SolverAction = "BLOCK_GOAL_CHANGE"
+                        },
+                        new
+                        {
+                            ConditionId = 7,
+                            Name = "Another serious illness",
+                            SolverAction = "BLOCK_GOAL_CHANGE"
                         });
                 });
 
@@ -5607,6 +5631,13 @@ namespace NutriTipid.Web.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
+
+                    b.Property<int?>("SolveMs")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Solver")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
 
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date");
@@ -6022,6 +6053,15 @@ namespace NutriTipid.Web.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
 
+                    b.Property<string>("StudyCode")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<bool>("StudyConsent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<decimal?>("TargetKg")
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)");
@@ -6036,6 +6076,9 @@ namespace NutriTipid.Web.Migrations
                     b.HasKey("ProfileId");
 
                     b.HasIndex("ActivityLevelId");
+
+                    b.HasIndex("StudyCode")
+                        .IsUnique();
 
                     b.HasIndex("UserId")
                         .IsUnique();

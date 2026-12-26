@@ -66,6 +66,7 @@ public class AccountAdminService
                 Role = label,
                 RoleKey = role,
                 Active = u.IsActive,
+                Confirmed = u.EmailConfirmed,
                 Removed = u.RemovedAt != null,
                 CreatedAt = u.CreatedAt,
                 Self = u.Id == actorId,
@@ -97,6 +98,10 @@ public class AccountAdminService
         if (current.Count == 1 && current[0] == role)
         {
             return ApiResult.Success("Role unchanged.", await ListAsync(null, actorId));
+        }
+        if (!user.EmailConfirmed)
+        {
+            return ApiResult.Fail("This account has not confirmed its email yet.", "role");
         }
 
         await using var tx = await _db.Database.BeginTransactionAsync();

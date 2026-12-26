@@ -47,6 +47,12 @@ public static class DbSeeder
                 }
             }
 
+            // Accounts from before the email check keep working. A new one cannot have a profile or another role until its
+            // email is confirmed, so this never lets an unconfirmed sign-up through.
+            await db.Users.Where(u => !u.EmailConfirmed && (u.Profile != null || db.UserRoles.Any(r => r.UserId == u.Id
+                    && db.Roles.Any(x => x.Id == r.RoleId && x.Name != AppRoles.Student))))
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.EmailConfirmed, true));
+
             await ApplyHealthRuleAsync(db, services.GetRequiredService<NutritionService>(), logger);
 
             var password = services.GetRequiredService<IConfiguration>()[DevPasswordKey];

@@ -81,7 +81,7 @@ Log in at `/login` with the test accounts (password = your `Seed:DevPassword`):
 
 New sign-ups get the Student role and go to `/onboard`. A student with no profile row is sent to `/onboard` after
 login. Opening a page of another role shows `/access-denied`. Five wrong passwords lock the account for 5 minutes.
-Forgot password emails an "NT-" key, a 6-digit code tied to the account (see "Email for password resets" below).
+Forgot password emails an "NT-" key, a 6-digit code tied to the account (see "Email for sign-ups and password resets" below).
 
 **Display name column.** Signup stores the full name in `AppUsers.DisplayName` (max 100). After pulling this change run:
 
@@ -167,7 +167,7 @@ made it yet, the command above covers both steps. If you already have, make one 
     dotnet ef migrations add AddStudyExport
     dotnet ef database update
 
-## Email for password resets
+## Email for sign-ups and password resets
 
 1. Use a Gmail account made for the project. Turn on 2-Step Verification, then make an app password at
    https://myaccount.google.com/apppasswords (school accounts often do not allow it).
@@ -178,5 +178,5 @@ made it yet, the command above covers both steps. If you already have, make one 
 
 3. Restart the app. The Gmail password itself is never used, and neither value goes in appsettings.json.
 
-Without these the key is written to the output window in development, and resets are switched off anywhere else. Emails that fail
+Without these the key is written to the output window in development, and sign-ups and resets are switched off anywhere else. Emails that fail
 are logged as "An email could not be sent". The test accounts end in `.test`, so their keys cannot arrive: test with a real address.

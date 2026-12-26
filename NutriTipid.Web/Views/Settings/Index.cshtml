@@ -1,0 +1,136 @@
+﻿@using NutriTipid.Web.Data
+@{
+    ViewData["Title"] = "Account settings - NutriTipid";
+    ViewData["Description"] = "Your name, password and data.";
+    ViewData["Nav"] = "/account";
+    var student = User.IsInRole(AppRoles.Student);
+    var header = student ? "_AppHeader" : User.IsInRole(AppRoles.Admin) ? "_AdminHeader" : "_ClinicHeader";
+    var homeUrl = student ? "/dashboard" : User.IsInRole(AppRoles.Admin) ? "/admin" : "/clinic";
+}
+@section Styles {
+<link rel="stylesheet" href="~/assets/css/auth.css">
+<link rel="stylesheet" href="~/assets/css/planner.css">
+<style>
+.set-wrap { max-width: 560px; }
+.set-wrap .panel { margin-top: 24px; }
+.set-wrap .panel .btn { margin-top: 18px; }
+.del-btn { color: #B3261E; background: var(--surface); border: 1px solid #B3261E; }
+</style>
+}
+@await Html.PartialAsync(header)
+
+<main class="plan-wrap set-wrap">
+  <a class="back-link" href="@homeUrl">&larr; Back</a>
+  <h1>Account settings</h1>
+  <p class="auth-sub">Signed in as <span id="setEmail"></span></p>
+
+  <form class="panel" id="nameForm" novalidate>
+    @Html.AntiForgeryToken()
+    <h2>Name</h2>
+    <label class="auth-label" for="name">Full name</label>
+    <input class="auth-input" id="name" type="text" maxlength="100" autocomplete="name">
+    <button type="submit" class="btn btn-primary">Save name</button>
+    <p class="auth-msg" role="status"></p>
+  </form>
+
+  <form class="panel" id="passForm" novalidate>
+    <h2>Password</h2>
+    <label class="auth-label" for="password">Current password</label>
+    <input class="auth-input" id="password" type="password" autocomplete="current-password">
+    <label class="auth-label" for="newPassword">New password</label>
+    <input class="auth-input" id="newPassword" type="password" placeholder="At least 6 characters" autocomplete="new-password">
+    <label class="auth-label" for="confirmPassword">Confirm new password</label>
+    <input class="auth-input" id="confirmPassword" type="password" autocomplete="new-password">
+    <button type="submit" class="btn btn-primary">Change password</button>
+    <p class="auth-msg" role="status"></p>
+  </form>
+
+  @if (student)
+  {
+  <form class="panel" id="delForm" novalidate>
+    <h2>Delete my account and data</h2>
+    <p class="form-note" style="margin-top:10px">This deletes your account, profile, meal plans, food log, own foods, swaps and weigh-ins for good. It cannot be undone, and nobody can bring it back for you.</p>
+    <label class="auth-label" for="delPassword">Current password</label>
+    <input class="auth-input" id="delPassword" type="password" autocomplete="current-password">
+    <label class="agree-row" for="delSure">
+      <input type="checkbox" id="delSure">
+      <span>I understand that everything will be deleted.</span>
+    </label>
+    <button type="submit" class="btn del-btn">Delete my account</button>
+    <p class="auth-msg" role="status"></p>
+  </form>
+  }
+</main>
+@if (header == "_AppHeader")
+{
+  @await Html.PartialAsync("_AppTabBar")
+}
+else if (header == "_AdminHeader")
+{
+  @await Html.PartialAsync("_AdminTabBar")
+}
+@section Scripts {
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var account = null;
+  try { account = JSON.parse(localStorage.getItem("nutritipid-account") || "null"); } catch (e) {}
+  if (account) {
+    $("setEmail").textContent = account.email;
+    $("name").value = account.name || "";
+  }
+  var token = document.querySelector('#nameForm input[name="__RequestVerificationToken"]').value;
+
+  function wire(form, url, body, done) {
+    var msg = form.querySelector(".auth-msg");
+    var btn = form.querySelector('button[type="submit"]');
+    function say(text, kind) { msg.className = "auth-msg" + (kind ? " " + kind : ""); msg.textContent = text; }
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var data = body(say);
+      if (!data) return;
+      btn.disabled = true;
+      say("", "");
+      fetch(url, {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "RequestVerificationToken": token },
+        body: JSON.stringify(data)
+      }).then(function (r) { return r.json(); }).catch(function () {
+        return { ok: false, message: "Something went wrong. Reload the page and try again." };
+      }).then(function (res) {
+        if (!res.ok || !done || done.stay) btn.disabled = false;
+        say(res.message, res.ok ? "is-ok" : "is-error");
+        if (res.ok) { if (done) done(); return; }
+        var field = form.id === "delForm" && res.field === "password" ? $("delPassword") : $(res.field || "");
+        if (field) field.focus();
+      });
+    });
+  }
+
+  /* the header shows the name's initials, so load the page again */
+  wire($("nameForm"), "/api/account/name", function () { return { name: $("name").value.trim() }; },
+    function () { setTimeout(function () { window.location.reload(); }, 700); });
+
+  function passDone() { $("passForm").reset(); }
+  passDone.stay = true;
+  wire($("passForm"), "/api/account/password", function () {
+    return { password: $("password").value, newPassword: $("newPassword").value, confirmPassword: $("confirmPassword").value };
+  }, passDone);
+
+  if ($("delForm")) wire($("delForm"), "/api/account/delete", function (say) {
+    if (!$("delSure").checked) { say("Tick the box first.", "is-error"); $("delSure").focus(); return null; }
+    return { password: $("delPassword").value };
+  }, function () {
+    /* drop this browser's copies too */
+    [localStorage, sessionStorage].forEach(function (store) {
+      try {
+        Object.keys(store).forEach(function (k) { if (k.indexOf("nutritipid-") === 0 && k !== "nutritipid-theme") store.removeItem(k); });
+      } catch (e) {}
+    });
+    setTimeout(function () { window.location.replace("/"); }, 1500);
+  });
+})();
+</script>
+<script src="~/assets/js/theme.js"></script>
+}

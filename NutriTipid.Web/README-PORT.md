@@ -312,7 +312,7 @@ Tests: `tests/NutriTipid.Tests/OptimizerTests.cs` and `NutriTipid.Optimizer/test
 ## Step 11: reset emails, serving size, conditions, study export
 
 - **Password reset**: `EmailService.cs` sends the key in the background (SMTP, `Email` section, secrets in user secrets). The page
-  gets the same answer for a known and an unknown email. `KeyThrottle`: one key a minute and five an hour per address, sixty an
+  gets the same answer for a known and an unknown email. `KeyThrottle`: one key a minute and five an hour per address, two hundred an
   hour per visitor. It is kept in memory, so it counts per running copy of the app. A second email says when a password changed.
 - **Serving size**: the admin dish form edits the description and grams of one serving, the planner's dish sheet reads both from
   the database.
@@ -325,3 +325,13 @@ Tests: `tests/NutriTipid.Tests/OptimizerTests.cs` and `NutriTipid.Optimizer/test
   data is pseudonymized, not anonymous.
 
 Tests: `tests/NutriTipid.Tests/EmailServingStudyTests.cs`.
+
+## Step 12: account settings and email check
+
+- `/account` (`SettingsController`, every role): change name, change password (other sessions end within a minute). Students can
+  delete their account, which removes every row about them, the clinic's access log of their report included. An account that made
+  price changes or clinic views cannot delete itself.
+- **Sign-up** makes the account but does not sign in. `/confirm-email` takes the emailed "NT-" key and sets `EmailConfirmed`. Log in
+  with an unconfirmed email sends a new key and goes there. Signing up again with an unconfirmed email replaces the first try.
+- The admin cannot change the role of an account until its email is confirmed. The console shows "Email not confirmed".
+- Accounts from before this step that have a profile or a staff role are marked confirmed at startup (`DbSeeder`). No migration.

@@ -154,7 +154,7 @@
   function takeAccounts(res) {
     if (res && res.ok && Array.isArray(res.data)) {
       accounts = res.data.filter(function (u) { return !u.removed; }).map(function (u) {
-        return { key: u.email, id: u.id, name: u.name, email: u.email, role: u.role, active: u.active, self: u.self, since: u.createdAt };
+        return { key: u.email, id: u.id, name: u.name, email: u.email, role: u.role, active: u.active, confirmed: u.confirmed, self: u.self, since: u.createdAt };
       });
     }
     return res;
@@ -253,7 +253,7 @@
       strong.textContent = u.name;
       who.appendChild(strong);
       var meta = document.createElement("span");
-      meta.textContent = u.email + " \u00B7 Member since " + since(u.since);
+      meta.textContent = u.email + " \u00B7 Member since " + since(u.since) + (u.confirmed ? "" : " \u00B7 Email not confirmed");
       who.appendChild(meta);
       var pill = document.createElement("span");
       pill.className = "board-pill" + (u.role === "Student" ? " is-on" : "");

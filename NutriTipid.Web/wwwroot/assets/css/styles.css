@@ -1169,3 +1169,7 @@ input[type="range"] {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+/* the account menu has room for the label on phones too */
+.user-panel #themeLabel {
+  display: inline;
+}

@@ -20,6 +20,8 @@ namespace NutriTipid.Web.Controllers;
 public class AccountController : Controller
 {
     private const string ResetPurpose = "ResetPassword";
+    private const string ConfirmPurpose = "ConfirmEmail";
+    private const string ConfirmPage = "/confirm-email";
     private const string KeyPrefix = "NT-";
     private const string DeactivatedMessage = "This account is deactivated. Contact the administrator.";
     private const string RemovedMessage = "This account was removed. Contact the administrator.";
@@ -27,7 +29,7 @@ public class AccountController : Controller
     private const string KeyMismatchMessage = "That key does not match or has expired. Use the newest email from NutriTipid.";
     private const string TryLaterMessage = "Too many attempts. Try again in a few minutes.";
     private const string KeySentMessage = "If that email has an account, a key is on its way.";
-    private const string NoEmailMessage = "Password reset is not available right now. Contact the administrator.";
+    private const string NoEmailMessage = "Emails cannot be sent right now. Contact the administrator.";
     private const string GenericMessage = "Something went wrong. Try again.";
 
     private static readonly Regex EmailPattern = new(@"^[^\s@]+@[^\s@]+\.[^\s@]+$", RegexOptions.Compiled);
@@ -82,6 +84,16 @@ public class AccountController : Controller
         return View();
     }
 
+    [HttpGet("confirm-email")]
+    public IActionResult ConfirmEmail()
+    {
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            return Redirect(HomeFor(User));
+        }
+        return View();
+    }
+
     [HttpGet("access-denied")]
     public IActionResult AccessDenied()
     {
@@ -128,6 +140,30 @@ public class AccountController : Controller
         if (user == null)
         {
             return Json(wrong);
+        }
+
+        // An email that was never confirmed cannot sign in. Only the right password gets a new key.
+        if (!user.EmailConfirmed)
+        {
+            if (await _users.IsLockedOutAsync(user))
+            {
+                return Json(AuthResult.Fail(TryLaterMessage, "password"));
+            }
+            if (!await _users.CheckPasswordAsync(user, pass))
+            {
+                await _users.AccessFailedAsync(user);
+                return Json(wrong);
+            }
+            if (EmailsOff())
+            {
+                return Json(AuthResult.Fail(NoEmailMessage));
+            }
+            // Refused = a key went out moments ago, that one still works.
+            if (Throttled(user.Email!) == null)
+            {
+                await SendConfirmKeyAsync(user);
+            }
+            return Json(AuthResult.Success("One more step. Confirm your email first...", ConfirmPage));
         }
 
         var result = await _signIn.PasswordSignInAsync(user, pass, true, true);
@@ -218,41 +254,129 @@ public class AccountController : Controller
         }
 
         var taken = AuthResult.Fail("An account with this email already exists. Log in instead.", "email");
-        if (await _users.FindByEmailAsync(mail) != null)
+        var user = await _users.FindByEmailAsync(mail);
+        // A sign-up that was never confirmed can be started again, so nobody can block an address they do not own.
+        // It never signed in, so it holds no data.
+        var again = user != null && !user.EmailConfirmed && user.IsActive && user.RemovedAt == null
+            && !await _db.UserProfiles.AnyAsync(p => p.UserId == user.Id);
+        if (user != null && !again)
         {
             return Json(taken);
         }
-
-        var user = new AppUser
+        if (EmailsOff())
         {
-            UserName = mail,
-            Email = mail,
-            DisplayName = fullName,
-            CreatedAt = DateTime.UtcNow,
-            IsActive = true,
-        };
-        var created = await _users.CreateAsync(user, pass);
-        if (!created.Succeeded)
+            return Json(AuthResult.Fail(NoEmailMessage));
+        }
+        var refused = Throttled(mail);
+        if (refused != null)
         {
-            var duplicate = created.Errors.Any(e => e.Code == "DuplicateEmail" || e.Code == "DuplicateUserName");
-            if (duplicate)
-            {
-                return Json(taken);
-            }
-            var first = created.Errors.FirstOrDefault();
-            return Json(AuthResult.Fail(first != null ? first.Description : GenericMessage));
+            return Json(AuthResult.Fail(refused));
         }
 
-        var added = await _users.AddToRoleAsync(user, AppRoles.Student);
-        if (!added.Succeeded)
+        if (user != null)
         {
-            // No half-made accounts: without the Student role the user could not open any page.
-            await _users.DeleteAsync(user);
+            user.DisplayName = fullName;
+            var token = await _users.GeneratePasswordResetTokenAsync(user);
+            // Also makes the keys sent before this one useless.
+            var replaced = await _users.ResetPasswordAsync(user, token, pass);
+            if (!replaced.Succeeded)
+            {
+                return Json(AuthResult.Fail(replaced.Errors.FirstOrDefault()?.Description ?? GenericMessage));
+            }
+        }
+        else
+        {
+            user = new AppUser
+            {
+                UserName = mail,
+                Email = mail,
+                DisplayName = fullName,
+                CreatedAt = DateTime.UtcNow,
+                IsActive = true,
+            };
+            var created = await _users.CreateAsync(user, pass);
+            if (!created.Succeeded)
+            {
+                var duplicate = created.Errors.Any(e => e.Code == "DuplicateEmail" || e.Code == "DuplicateUserName");
+                return Json(duplicate ? taken : AuthResult.Fail(created.Errors.FirstOrDefault()?.Description ?? GenericMessage));
+            }
+
+            var added = await _users.AddToRoleAsync(user, AppRoles.Student);
+            if (!added.Succeeded)
+            {
+                // No half-made accounts: without the Student role the user could not open any page.
+                await _users.DeleteAsync(user);
+                return Json(AuthResult.Fail(GenericMessage));
+            }
+        }
+
+        await SendConfirmKeyAsync(user);
+        return Json(AuthResult.Success("Almost done. Confirm your email...", ConfirmPage));
+    }
+
+    // ---------- confirm email ----------
+
+    [HttpPost("confirm-email")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ConfirmSubmit([FromBody] ResetRequest? req)
+    {
+        var mail = (req?.Email ?? string.Empty).Trim();
+        if (!EmailPattern.IsMatch(mail))
+        {
+            return Json(AuthResult.Fail(EmailMessage, "email"));
+        }
+        var mismatch = AuthResult.Fail(KeyMismatchMessage, "key");
+        var user = await _users.FindByEmailAsync(mail);
+        if (user == null || user.EmailConfirmed || !user.IsActive || user.RemovedAt != null)
+        {
+            return Json(mismatch);
+        }
+        if (await _users.IsLockedOutAsync(user))
+        {
+            return Json(AuthResult.Fail(TryLaterMessage, "key"));
+        }
+        if (!await KeyIsRightAsync(user, ConfirmPurpose, req?.Key))
+        {
+            await _users.AccessFailedAsync(user);
+            return Json(mismatch);
+        }
+
+        user.EmailConfirmed = true;
+        user.AccessFailedCount = 0;
+        var saved = await _users.UpdateAsync(user);
+        if (!saved.Succeeded)
+        {
             return Json(AuthResult.Fail(GenericMessage));
         }
-
         await _signIn.SignInAsync(user, true);
-        return Json(AuthResult.Success("Account created. Setting up your first week...", "/onboard"));
+        return Json(AuthResult.Success("Email confirmed. Setting up your first week...", "/onboard"));
+    }
+
+    [HttpPost("confirm-email/resend")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ConfirmResend([FromBody] ForgotKeyRequest? req)
+    {
+        var mail = (req?.Email ?? string.Empty).Trim();
+        if (!EmailPattern.IsMatch(mail))
+        {
+            return Json(AuthResult.Fail(EmailMessage, "email"));
+        }
+        if (EmailsOff())
+        {
+            return Json(AuthResult.Fail(NoEmailMessage));
+        }
+        var refused = Throttled(mail);
+        if (refused != null)
+        {
+            return Json(AuthResult.Fail(refused));
+        }
+        // Same answer for an address with nothing to confirm.
+        var user = await _users.FindByEmailAsync(mail);
+        if (user != null && !user.EmailConfirmed && user.IsActive && user.RemovedAt == null)
+        {
+            await SendConfirmKeyAsync(user);
+        }
+        return Json(AuthResult.Success("A new key is on its way."));
     }
 
     // ---------- forgot password ----------
@@ -283,12 +407,11 @@ public class AccountController : Controller
         }
 
         // Without an email service only a developer on this computer can reset, from the app's output window.
-        if (!_email.Configured && !_env.IsDevelopment())
+        if (EmailsOff())
         {
-            _logger.LogError("Password reset was asked for, but the Email settings are empty (see DB-SETUP.md).");
             return Json(AuthResult.Fail(NoEmailMessage));
         }
-        var refused = _throttle.Refuse(mail, HttpContext.Connection.RemoteIpAddress?.ToString(), DateTime.UtcNow);
+        var refused = Throttled(mail);
         if (refused != null)
         {
             return Json(AuthResult.Fail(refused));
@@ -297,18 +420,9 @@ public class AccountController : Controller
         // The answer is the same for an unknown email. The key itself never goes to the page.
         if (user != null)
         {
-            var key = KeyPrefix + await _users.GenerateUserTokenAsync(user, TokenOptions.DefaultEmailProvider, ResetPurpose);
-            if (_email.Configured)
-            {
-                _emails.Add(new EmailMessage(user.Email!, "Your NutriTipid password key",
-                    "Hello,\n\nSomeone asked to reset the password of your NutriTipid account. Your temporary key is:\n\n    " + key +
-                    "\n\nIt works for 5 minutes. If you did not ask for it, ignore this email and your password stays the same. " +
-                    "Never give the key to anyone, the NutriTipid team will not ask for it.\n\nNutriTipid"));
-            }
-            else
-            {
-                _logger.LogWarning("Email is not set up. Password key for {Email}: {Key}", user.Email, key);
-            }
+            await SendKeyAsync(user, ResetPurpose, "Your NutriTipid password key",
+                "Someone asked to reset the password of your NutriTipid account. Your temporary key is:",
+                "If you did not ask for it, ignore this email and your password stays the same.");
         }
         return Json(AuthResult.Success(_email.Configured ? KeySentMessage
             : KeySentMessage + " Email is not set up on this computer, so the key is in the app's output window."));
@@ -324,7 +438,6 @@ public class AccountController : Controller
         }
 
         var mail = (req.Email ?? string.Empty).Trim();
-        var key = (req.Key ?? string.Empty).Trim().ToUpperInvariant();
         var p1 = req.NewPassword ?? string.Empty;
         var p2 = req.ConfirmPassword ?? string.Empty;
 
@@ -348,9 +461,7 @@ public class AccountController : Controller
             return Json(AuthResult.Fail(TryLaterMessage, "key"));
         }
 
-        var digits = key.StartsWith(KeyPrefix, StringComparison.Ordinal) ? key.Substring(KeyPrefix.Length) : key;
-        var valid = digits.Length == 6
-            && await _users.VerifyUserTokenAsync(user, TokenOptions.DefaultEmailProvider, ResetPurpose, digits);
+        var valid = await KeyIsRightAsync(user, ResetPurpose, req.Key);
         if (!valid)
         {
             // Wrong guesses count toward the lockout so the 6 digits cannot be brute forced.
@@ -376,6 +487,12 @@ public class AccountController : Controller
         }
 
         await _users.ResetAccessFailedCountAsync(user);
+        if (!user.EmailConfirmed)
+        {
+            // The key came from that inbox, so the address is proven too.
+            user.EmailConfirmed = true;
+            await _users.UpdateAsync(user);
+        }
         if (_email.Configured)
         {
             _emails.Add(new EmailMessage(user.Email!, "Your NutriTipid password was changed",
@@ -397,6 +514,41 @@ public class AccountController : Controller
     }
 
     // ---------- helpers ----------
+
+    private bool EmailsOff()
+    {
+        if (_email.Configured || _env.IsDevelopment()) return false;
+        _logger.LogError("An email key was asked for, but the Email settings are empty (see DB-SETUP.md).");
+        return true;
+    }
+
+    /// <summary>The message when this address or visitor asked for too many keys, else null (and it counts).</summary>
+    private string? Throttled(string mail) => _throttle.Refuse(mail, HttpContext.Connection.RemoteIpAddress?.ToString(), DateTime.UtcNow);
+
+    private Task SendConfirmKeyAsync(AppUser user) => SendKeyAsync(user, ConfirmPurpose, "Confirm your NutriTipid email",
+        "Enter this key in NutriTipid to confirm your email:",
+        "If you did not sign up for NutriTipid, ignore this email.");
+
+    private async Task SendKeyAsync(AppUser user, string purpose, string subject, string before, string after)
+    {
+        var key = KeyPrefix + await _users.GenerateUserTokenAsync(user, TokenOptions.DefaultEmailProvider, purpose);
+        if (_email.Configured)
+        {
+            _emails.Add(new EmailMessage(user.Email!, subject, "Hello,\n\n" + before + "\n\n    " + key +
+                "\n\nIt works for 5 minutes. " + after + " Never give the key to anyone, the NutriTipid team will not ask for it.\n\nNutriTipid"));
+        }
+        else
+        {
+            _logger.LogWarning("Email is not set up. {Subject}, key for {Email}: {Key}", subject, user.Email, key);
+        }
+    }
+
+    private async Task<bool> KeyIsRightAsync(AppUser user, string purpose, string? input)
+    {
+        var key = (input ?? string.Empty).Trim().ToUpperInvariant();
+        var digits = key.StartsWith(KeyPrefix, StringComparison.Ordinal) ? key.Substring(KeyPrefix.Length) : key;
+        return digits.Length == 6 && await _users.VerifyUserTokenAsync(user, TokenOptions.DefaultEmailProvider, purpose, digits);
+    }
 
     private static string HomeFor(System.Security.Claims.ClaimsPrincipal user)
     {

@@ -236,6 +236,8 @@ public class AccountRow
     /// <summary>The Identity role name: Student, Clinic or Admin.</summary>
     public string RoleKey { get; set; } = string.Empty;
     public bool Active { get; set; }
+    /// <summary>False until the key sent at sign-up was entered.</summary>
+    public bool Confirmed { get; set; }
     public bool Removed { get; set; }
     public DateTime CreatedAt { get; set; }
     /// <summary>True for the signed-in admin's own row (its edit and deactivate buttons stay off).</summary>

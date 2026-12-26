@@ -1,0 +1,71 @@
+﻿@{
+    ViewData["Title"] = "Confirm your email - NutriTipid";
+    ViewData["Description"] = "Enter the key we emailed you.";
+    ViewData["BodyClass"] = "auth-page";
+}
+@section Styles {
+<link rel="stylesheet" href="~/assets/css/auth.css">
+}
+<main class="auth-wrap">
+  <a class="back-link" href="/signup">&larr; Back to sign up</a>
+  <h1>Confirm your email</h1>
+  <p class="auth-sub">We emailed you a key. It works for 5 minutes. Look in the spam folder too.</p>
+
+  <div class="auth-card">
+    <form id="confirmForm" novalidate>
+      @Html.AntiForgeryToken()
+      <label class="auth-label" for="email">Email address</label>
+      <input class="auth-input" id="email" type="email" autocomplete="email">
+      <label class="auth-label" for="key">Key</label>
+      <input class="auth-input key-input" id="key" type="text" placeholder="e.g. NT-482916" autocomplete="one-time-code">
+      <button type="submit" class="btn btn-primary auth-submit" id="confirmBtn">Confirm email</button>
+      <p class="auth-msg" id="confirmMsg" role="status"></p>
+      <p class="auth-resend">Did not get it? <a href="#" class="link-green" id="resendLink">Resend key</a></p>
+      <p class="auth-resend">Wrong address? <a href="/signup" class="link-green">Sign up again</a></p>
+    </form>
+  </div>
+</main>
+@section Scripts {
+<script>
+(function () {
+  "use strict";
+  var form = document.getElementById("confirmForm");
+  var email = document.getElementById("email");
+  var key = document.getElementById("key");
+  var btn = document.getElementById("confirmBtn");
+  var msg = document.getElementById("confirmMsg");
+  try { email.value = sessionStorage.getItem("nutritipid-confirm") || ""; } catch (e) {}
+  (email.value ? key : email).focus();
+
+  function say(text, kind) { msg.className = "auth-msg" + (kind ? " " + kind : ""); msg.textContent = text; }
+  function send(url, body) {
+    return fetch(url, {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "RequestVerificationToken": form.querySelector('input[name="__RequestVerificationToken"]').value },
+      body: JSON.stringify(body)
+    }).then(function (r) { return r.json(); }).catch(function () { return { ok: false, message: "Something went wrong. Try again." }; });
+  }
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    btn.disabled = true;
+    say("", "");
+    send("/confirm-email", { email: email.value.trim(), key: key.value.trim() }).then(function (res) {
+      say(res.message, res.ok ? "is-ok" : "is-error");
+      if (!res.ok) {
+        btn.disabled = false;
+        (res.field === "email" ? email : key).focus();
+        return;
+      }
+      try { sessionStorage.removeItem("nutritipid-confirm"); } catch (e) {}
+      setTimeout(function () { window.location.href = res.redirect; }, 700);
+    });
+  });
+  document.getElementById("resendLink").addEventListener("click", function (e) {
+    e.preventDefault();
+    send("/confirm-email/resend", { email: email.value.trim() }).then(function (res) {
+      say(res.message, res.ok ? "is-ok" : "is-error");
+    });
+  });
+})();
+</script>
+}

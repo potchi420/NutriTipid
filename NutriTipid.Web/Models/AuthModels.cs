@@ -26,7 +26,7 @@ public class ForgotKeyRequest
     public string? Email { get; set; }
 }
 
-/// <summary>Body of POST /forgot-password/reset. Key is the "NT-123456" text from the on-page inbox box.</summary>
+/// <summary>Body of POST /forgot-password/reset and /confirm-email. Key is the "NT-123456" text from the email.</summary>
 public class ResetRequest
 {
     public string? Email { get; set; }
@@ -37,7 +37,7 @@ public class ResetRequest
 
 /// <summary>
 /// JSON answer of every auth endpoint. Field names the input to focus on failure,
-/// Redirect is where the page should go on success, Key is the "NT-" reset key to show.
+/// Redirect is where the page should go on success.
 /// </summary>
 public class AuthResult
 {
@@ -55,4 +55,13 @@ public class AuthResult
     {
         return new AuthResult { Ok = true, Message = message, Redirect = redirect };
     }
+}
+
+/// <summary>Bodies of the account settings page: /api/account/name, /password and /delete.</summary>
+public class SettingsRequest
+{
+    public string? Name { get; set; }
+    public string? Password { get; set; }
+    public string? NewPassword { get; set; }
+    public string? ConfirmPassword { get; set; }
 }

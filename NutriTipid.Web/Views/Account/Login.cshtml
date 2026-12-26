@@ -140,6 +140,7 @@
           return;
         }
         ok(res.message);
+        try { if (res.redirect === "/confirm-email") sessionStorage.setItem("nutritipid-confirm", mail); } catch (e) {}
         setTimeout(function () {
           window.location.href = res.redirect || "/dashboard";
         }, 900);
